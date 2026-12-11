@@ -134,9 +134,9 @@ def check_no_third_party() -> bool:
 def check_vendor() -> bool:
     """The bundled browser assets match the hashes vendor/manifest.json pins (3.3.0).
 
-    Only mermaid.js, and only used with ADVANCED_WORKFLOW_PLANNING=1. A package built
-    with --no-vendor has no vendor/ at all, which is fine; a file that is there and does
-    not match is not.
+    mermaid.js (used with ADVANCED_WORKFLOW_PLANNING=1) and katex.js (math in plan text).
+    A package built with --no-vendor has no vendor/ at all, which is fine; a file that is
+    there and does not match is not.
     """
     manifest_path = ROOT / "vendor" / "manifest.json"
     if not manifest_path.exists():
@@ -165,8 +165,7 @@ def check_vendor() -> bool:
     if missing:
         return record(
             "Bundled browser assets", True,
-            f"missing {', '.join(missing)} - ADVANCED_WORKFLOW_PLANNING=1 will show the "
-            "workflow as text",
+            f"missing {', '.join(missing)} - the page shows what they would draw as text",
         )
     return record("Bundled browser assets", True, f"{ok} files match vendor/manifest.json")
 

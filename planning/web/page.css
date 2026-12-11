@@ -65,6 +65,10 @@ h1{font-size:1.05rem;margin:0 0 .35rem;letter-spacing:.02em;text-transform:upper
 .summary.agent{border-left:3px solid var(--amber-ink)}
 .summary .lbl{display:block;font-size:.72rem;font-weight:600;text-transform:uppercase;
               letter-spacing:.04em;opacity:.5;margin-bottom:.35rem}
+/* Math in the text (math.js): MathML, laid out by the browser in the system's math font
+   (Cambria Math on Windows). Display math gets its own line and scrolls if too wide. */
+.math math{font-family:"Cambria Math","STIX Two Math",math;font-size:1.05em}
+.math.block{display:block;overflow-x:auto;overflow-y:hidden;margin:.3rem 0}
 .tasklabel{font-size:.72rem;font-weight:600;text-transform:uppercase;letter-spacing:.04em;
            opacity:.5;margin:0 0 .2rem}
 pre{white-space:pre-wrap;word-break:break-word;background:var(--well);border-radius:8px;

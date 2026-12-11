@@ -3,7 +3,9 @@
 // That is what lets the tests draw every card outside a browser (tests/pagejs.py).
 // What the human types into a card is form.js; putting cards on the page is board.js.
 //
-// Markup is written as html`` templates (html.js), so every ${value} is escaped. A
+// Markup is written as html`` templates (html.js), so every ${value} is escaped; text
+// the model wrote as a plan - goals, titles, criteria, options - goes in as ${math(..)}
+// (math.js), escaped the same way with its formulas drawn. Evidence and paths do not. A
 // button says what it does in data-act, with its arguments in data-* attributes, and
 // app.js runs it: no handler is written into the markup.
 
@@ -53,7 +55,7 @@ function optionsHtml(d,t,allowOther){
   const option=(o,i)=>html`<label class="opt">
       ${radio(i,`${LETTERS[i]}. ${o.title}${i===0?' (권장)':''}`,i===0)}
       <span class="optl">${LETTERS[i]}.</span>
-      <span>${o.title}${i===0&&html`<span class="rec">권장</span>`}${o.reason&&html` <span class="why">— ${o.reason}</span>`}</span>
+      <span>${math(o.title)}${i===0&&html`<span class="rec">권장</span>`}${o.reason&&html` <span class="why">— ${math(o.reason)}</span>`}</span>
     </label>`;
   const other=html`<label class="opt">
       ${radio('other','기타',false)}
@@ -69,7 +71,7 @@ function dwRow(d,t,editable){
   if(!has&&!editable)return '';
   return html`<div class="dw${has?'':' hid'}">
       <span class="dwl">태스크 완료 기준</span>
-      <span class="dwt">${text}${t.done_when_by==='user'&&html`<span class="dwby">사용자 지정</span>`}</span>
+      <span class="dwt">${math(text)}${t.done_when_by==='user'&&html`<span class="dwby">사용자 지정</span>`}</span>
       ${editable&&html`<input class="dwi" type="text" maxlength="200" data-req="${d.id}"
           data-dtid="${t.task_id}" data-orig="${text}" value="${text}"
           aria-label="${t.task_id}번 태스크 완료 기준">
@@ -140,8 +142,8 @@ function triage(d){
 function header(d){
   const title=d.phase==='COMPLETION'?'완료 확인':'계획 승인 요청';
   return html`<h1>${title} · ${d.plan_id}</h1>${verNote(d)}
-    <p class="goal"><span class="lbl">목표</span>${d.goal}</p>
-    ${d.summary&&html`<div class="summary"><span class="lbl">개요</span>${d.summary}</div>`}`;
+    <p class="goal"><span class="lbl">목표</span>${math(d.goal)}</p>
+    ${d.summary&&html`<div class="summary"><span class="lbl">개요</span>${math(d.summary)}</div>`}`;
 }
 const RUN_STATE={DONE:'완료',IN_PROGRESS:'진행중',FAILED:'실패',PENDING:'대기'};
 function runBadge(t){
@@ -175,7 +177,7 @@ function taskRow(d,t){
   return html`<div class="task">
       <div class="tt">
         <span class="tn">${t.task_id}.</span>
-        <span>${choose?choiceHeading(t):t.title}</span>
+        <span>${choose?choiceHeading(t):math(t.title)}</span>
         ${picked&&html`<span class="badge">${t.chosen===0?'권장안':LETTERS[t.chosen]+'안 선택'}</span>`}
         ${badge&&runBadge(t)}
         ${took&&html`<span class="took">소요 ${took}</span>`}
@@ -184,7 +186,7 @@ function taskRow(d,t){
         <button class="tcbtn" type="button" aria-expanded="false" data-act="toggleComment">${what}</button>
       </div>
       ${choose&&optionsHtml(d,t,true)}
-      ${t.previous_title&&html`<div class="was">${t.previous_title}</div>`}
+      ${t.previous_title&&html`<div class="was">${math(t.previous_title)}</div>`}
       ${t.revision_note&&html`<div class="note">↻ 요청하신 내용: ${t.revision_note}</div>`}
       ${t.failure_note&&html`<div class="note">✕ 이전 시도 실패: ${t.failure_note}</div>`}
       ${dwRow(d,t,editable)}
@@ -203,7 +205,7 @@ function chip(d){
 // What the agent still wanted to reconsider while this request was open. It may not
 // change the plan the human is reading, so it is shown here instead of being lost.
 function agentNote(d){
-  return d.agent_note&&html`<div class="summary agent"><span class="lbl">에이전트 추가 의견</span>${d.agent_note}</div>`;
+  return d.agent_note&&html`<div class="summary agent"><span class="lbl">에이전트 추가 의견</span>${math(d.agent_note)}</div>`;
 }
 // The circuit breaker stopped an agent that kept repeating a step. The human is not
 // judging the plan's wording here but deciding how the agent continues - so no per-task
@@ -218,7 +220,7 @@ function haltCard(d){
   const row=t=>html`<div class="task">
       <div class="tt">
         <span class="tn">${t.task_id}.</span>
-        <span>${hasChoice(t)&&d.draft?choiceHeading(t):t.title}</span>
+        <span>${hasChoice(t)&&d.draft?choiceHeading(t):math(t.title)}</span>
         ${t.status&&t.status!=='PENDING'&&runBadge(t)}
       </div>
       ${d.draft&&optionsHtml(d,t,false)}
@@ -226,7 +228,7 @@ function haltCard(d){
       ${user&&t.status==='DONE'&&(t.result_log||'').trim()&&html`<div class="ev">→ ${t.result_log.trim()}</div>`}
     </div>`;
   return html`<h1>${user?'실행 멈춤':'반복 감지'} · ${d.plan_id}</h1>${verNote(d)}
-    <p class="goal"><span class="lbl">목표</span>${d.goal}</p>
+    <p class="goal"><span class="lbl">목표</span>${math(d.goal)}</p>
     <div class="summary warn"><span class="lbl">${user?'멈춘 이유':'에이전트가 멈춘 이유'}</span>${d.summary}</div>
     ${tasks.length>0&&html`<p class="tasklabel">${d.draft?'현재 초안 · 태스크 ':'태스크 '}${tasks.length}개</p>
       <div class="tasks">${tasks.map(row)}</div>`}
@@ -253,7 +255,7 @@ function runRows(r){
     // The time taken goes before the state, so every row ends on its state label.
     return html`<div class="task">
         <div class="tt">
-          <span class="tn">${t.task_id}.</span><span>${t.title}</span>
+          <span class="tn">${t.task_id}.</span><span>${math(t.title)}</span>
           ${took&&html`<span class="took">소요 ${took}</span>`}${runBadge(t)}
         </div>
         ${dwRow({id:runId(r)},t,false)}
@@ -266,7 +268,7 @@ function runRows(r){
 function runCard(r){
   const c=r.control,seenAt=clock(r.updated_at);
   const head=html`<h1>실행 중 · ${r.plan_id}</h1>${verNote(r)}
-    <p class="goal"><span class="lbl">목표</span>${r.goal}</p>${runRows(r)}
+    <p class="goal"><span class="lbl">목표</span>${math(r.goal)}</p>${runRows(r)}
     ${seenAt&&html`<p class="seen">에이전트의 마지막 보고 ${seenAt}</p>`}`;
   // Asked for, not yet applied: say exactly that, and let it be taken back - or, when
   // the agent is not coming back to apply it, close the plan without it.
@@ -346,7 +348,7 @@ function requestCard(d){
   const top=perTask
     ?html`${header(d)}${d.phase==='COMPLETION'&&triage(d)}${taskRows(d)}`
     :html`<h1>${d.phase==='COMPLETION'?'완료 확인':'승인 요청'} · ${d.plan_id}</h1>${verNote(d)}
-      <p class="goal">${d.goal}</p><pre>${d.display}</pre>`;
+      <p class="goal">${math(d.goal)}</p><pre>${d.display}</pre>`;
   const scope=d.phase==='COMPLETION'?'계획 자체를 다시 세우기':'계획 전체를 다시 세우기';
   return html`${top}${agentNote(d)}${chip(d)}
     <textarea id="c-${d.id}" placeholder="전체 의견을 입력해 주십시오 (거절 사유도 여기에 입력하실 수 있습니다)"></textarea>

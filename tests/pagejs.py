@@ -88,9 +88,9 @@ def by_id(data: dict[str, Any]) -> dict[str, dict[str, Any]]:
 
 
 class PageJS:
-    def __init__(self, extra: tuple[str, ...] = ()) -> None:
+    def __init__(self, extra: tuple[str, ...] = (), before: tuple[Path, ...] = ()) -> None:
         names = approval.PAGE_SCRIPTS + tuple(extra)
-        scripts = [str(approval.WEB_DIR / name) for name in names]
+        scripts = [str(p) for p in before] + [str(approval.WEB_DIR / name) for name in names]
         env = dict(os.environ, TZ="UTC", PAGE_VERSION=PAGE_VERSION)
         self.proc = subprocess.Popen(
             [NODE, str(RUNNER), *scripts], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -144,6 +144,19 @@ def workflow_page() -> PageJS:
         _workflow_page = PageJS(approval.WORKFLOW_SCRIPTS)
         atexit.register(_workflow_page.close)
     return _workflow_page
+
+
+_math_page: PageJS | None = None
+
+
+def math_page() -> PageJS:
+    """The page with the bundled katex.js loaded ahead of it, as a server that has the
+    pinned file serves it. Tests that use it skip where vendor/katex was not fetched."""
+    global _math_page
+    if _math_page is None:
+        _math_page = PageJS(before=(approval.KATEX_FILE,))
+        atexit.register(_math_page.close)
+    return _math_page
 
 
 # ---- what the page draws -------------------------------------------------------

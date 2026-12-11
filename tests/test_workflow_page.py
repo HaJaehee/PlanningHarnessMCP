@@ -82,7 +82,7 @@ class TestServing(unittest.TestCase):
         ui = self.serve(False)
         self.assertEqual(self.get(ui, approval.MERMAID_ROUTE)[0], 404)
         body = self.get(ui, "/")[1].decode("utf-8")
-        self.assertEqual(body, approval.page_html())
+        self.assertEqual(body, approval.page_html(math=ui.katex is not None))
 
     @unittest.skipUnless(approval.MERMAID_FILE.exists(), "vendor/mermaid not fetched")
     def test_on_the_bundle_is_served(self):

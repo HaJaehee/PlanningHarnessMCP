@@ -60,8 +60,8 @@ INCLUDE_DIRS = [
     ("docs", "*.md"),
 ]
 # 3.3.0: the bundled browser assets (vendor/manifest.json) - mermaid.js for the approval
-# page with ADVANCED_WORKFLOW_PLANNING=1. The server starts without them; --no-vendor
-# builds the 3.2-sized package for a site that does not turn the feature on.
+# page with ADVANCED_WORKFLOW_PLANNING=1, and katex.js for math in plan text. The server
+# starts without them; --no-vendor builds a package whose page shows both as text.
 VENDOR_DIRS = [
     ("vendor", "manifest.json"),
     ("vendor", "*.js"),
@@ -188,8 +188,8 @@ def main() -> int:
     )
     parser.add_argument(
         "--no-vendor", action="store_true",
-        help="Leave out vendor/ (mermaid.js). ADVANCED_WORKFLOW_PLANNING=1 then shows the "
-             "workflow as text.",
+        help="Leave out vendor/ (mermaid.js, katex.js). The page then shows the workflow "
+             "and math as text.",
     )
     args = parser.parse_args()
 

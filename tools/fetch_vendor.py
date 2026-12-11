@@ -4,9 +4,10 @@
     python tools/fetch_vendor.py --pin      first download of a new version: record the hashes
     python tools/fetch_vendor.py --check    no network: check the files already in vendor/
 
-The server itself never downloads anything and needs none of this to start. The only
-asset is mermaid.js, used by the approval page with ADVANCED_WORKFLOW_PLANNING=1 (the
-one exception to "no third-party dependencies" - see wiki/README.md, ground rule 1a).
+The server itself never downloads anything and needs none of this to start. The assets
+are mermaid.js, used by the approval page with ADVANCED_WORKFLOW_PLANNING=1, and
+katex.js, which draws math in plan text (the exceptions to "no third-party
+dependencies" - see wiki/README.md, ground rules 1a and 1b).
 A file whose hash does not match is not written.
 """
 

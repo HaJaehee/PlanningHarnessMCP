@@ -832,6 +832,7 @@ WEB_DIR = Path(__file__).with_name("web")
 PAGE_SCRIPTS = (
     "state.js",   # what the page keeps between polls
     "html.js",    # escaping
+    "math.js",    # math in the text, drawn by the bundled katex.js when it is there
     "format.js",  # sizes, durations, times, option letters
     "labels.js",  # what the decision buttons say
     "views.js",   # the cards, as HTML
@@ -848,6 +849,11 @@ WORKFLOW_SCRIPTS = ("workflow.js",)
 MERMAID_ROUTE = "/vendor/mermaid.js"
 VENDOR_DIR = Path(__file__).resolve().parent.parent / "vendor"
 MERMAID_FILE = VENDOR_DIR / "mermaid" / "mermaid.min.js"
+# Unreleased - KaTeX, for the math a model writes in a goal or a task. Always on, when the
+# pinned file is there; without it math.js shows the text as the model wrote it.
+KATEX_ROUTE = "/vendor/katex.js"
+KATEX_FILE = VENDOR_DIR / "katex" / "katex.min.js"
+_KATEX_SLOT = "<!-- planning-mcp:katex -->"
 _STYLE_SLOT = "<!-- planning-mcp:style -->"
 _SCRIPTS_SLOT = "<!-- planning-mcp:scripts -->"
 
@@ -874,7 +880,8 @@ def _assemble_page(workflow: bool = False) -> str:
     # or a string - and the rest of the file would be shown as text.
     if "</style" in style.lower():
         raise ValueError("page.css contains '</style', which cannot be inlined")
-    scripts = []
+    # Filled in when the page is served: katex.js is in it only when the server has it.
+    scripts = [_KATEX_SLOT]
     if workflow:
         # Not inline: a bundled library may well contain "</script", and 2.5 MB has no
         # business in every page load. One fixed route, served from memory.
@@ -892,28 +899,38 @@ _PAGE = _assemble_page()
 _PAGE_WORKFLOW = _assemble_page(workflow=True)
 
 
-def load_mermaid() -> tuple[bytes | None, str]:
-    """The bundled mermaid.js, if it is there and is the file vendor/manifest.json pins.
+def _load_pinned(path: Path, entry: str) -> tuple[bytes | None, str]:
+    """A bundled file, if it is there and is the file vendor/manifest.json pins.
 
     Returns (bytes, "") or (None, why). A file that does not match its pinned hash is
-    not served: the page then shows the workflow as text, which is a degraded page, not
-    a broken gate.
+    not served: the page then shows what it would have drawn as text, which is a
+    degraded page, not a broken gate.
     """
     try:
-        data = MERMAID_FILE.read_bytes()
+        data = path.read_bytes()
     except OSError:
-        return None, f"{MERMAID_FILE} is missing (run tools/fetch_vendor.py)"
+        return None, f"{path} is missing (run tools/fetch_vendor.py)"
     try:
         manifest = json.loads((VENDOR_DIR / "manifest.json").read_text(encoding="utf-8"))
         pinned = next(
-            f.get("sha256") for f in manifest["mermaid"]["files"]
-            if f.get("path", "").endswith("mermaid.min.js")
+            f.get("sha256") for f in manifest[entry]["files"]
+            if f.get("path", "").endswith(path.name)
         )
     except (OSError, ValueError, KeyError, StopIteration, TypeError, AttributeError):
-        return None, "vendor/manifest.json does not pin mermaid.min.js"
+        return None, f"vendor/manifest.json does not pin {path.name}"
     if hashlib.sha256(data).hexdigest() != pinned:
-        return None, f"{MERMAID_FILE} does not match the sha256 pinned in vendor/manifest.json"
+        return None, f"{path} does not match the sha256 pinned in vendor/manifest.json"
     return data, ""
+
+
+def load_mermaid() -> tuple[bytes | None, str]:
+    """The bundled mermaid.js (3.3.0) - see `_load_pinned`."""
+    return _load_pinned(MERMAID_FILE, "mermaid")
+
+
+def load_katex() -> tuple[bytes | None, str]:
+    """The bundled katex.js - see `_load_pinned`."""
+    return _load_pinned(KATEX_FILE, "katex")
 
 _VERSION_TOKEN = "__PLANNING_MCP_VERSION__"
 _AUTHOR_TOKEN = "__PLANNING_MCP_AUTHOR__"
@@ -925,6 +942,7 @@ def page_html(
     author: str = SERVER_AUTHOR,
     email: str = SERVER_AUTHOR_EMAIL,
     workflow: bool = False,
+    math: bool = False,
 ) -> str:
     """The page as it is served: the template with this server's version filled in.
 
@@ -932,13 +950,16 @@ def page_html(
     there in the very first paint - including the idle state, before any poll - and
     cannot be lost to a re-render. Only characters a version string can have go in: the
     value lands inside HTML text and a JavaScript string literal. Author and email land
-    in HTML text only (the information dialog) and are escaped for it.
+    in HTML text only (the information dialog) and are escaped for it. `math`: the
+    server has the pinned katex.js, so the page loads it.
     """
+    katex = f'<script src="{KATEX_ROUTE.lstrip("/")}"></script>' if math else ""
     safe = "".join(ch for ch in str(version) if ch.isalnum() or ch in ".-+") or "?"
     return (
         (_PAGE_WORKFLOW if workflow else _PAGE).replace(_VERSION_TOKEN, safe)
         .replace(_AUTHOR_TOKEN, html.escape(str(author)))
         .replace(_EMAIL_TOKEN, html.escape(str(email)))
+        .replace(_KATEX_SLOT + "\n", katex + "\n" if math else "")
     )
 
 
@@ -982,6 +1003,11 @@ class ApprovalServer:
             self.mermaid, why = load_mermaid()
             if self.mermaid is None:
                 log.error("Workflow diagrams will be shown as text: %s", why)
+        # Math in the text, whatever the flags. A package built with --no-vendor
+        # has no katex.js, and the page then shows math as the model wrote it.
+        self.katex, why = load_katex()
+        if self.katex is None:
+            log.warning("Math will be shown as written: %s", why)
         # Plans that are running, and what the human asked of them (3.1.0). Beside the
         # approval state, in the same directory, for the same reason: any process may
         # write it and the one that owns the page reads it.
@@ -1254,11 +1280,15 @@ class ApprovalServer:
             def do_GET(self) -> None:  # noqa: N802
                 path = urlparse(self.path).path
                 if path == "/":
-                    self._send(200, page_html(workflow=server.workflow).encode("utf-8"),
+                    self._send(200, page_html(workflow=server.workflow,
+                                              math=server.katex is not None).encode("utf-8"),
                                "text/html; charset=utf-8")
                 elif path == MERMAID_ROUTE and server.workflow and server.mermaid is not None:
                     # Fixed bytes read once at start: nothing here looks up a path on disk.
                     self._send(200, server.mermaid, "text/javascript; charset=utf-8",
+                               cache="max-age=86400")
+                elif path == KATEX_ROUTE and server.katex is not None:
+                    self._send(200, server.katex, "text/javascript; charset=utf-8",
                                cache="max-age=86400")
                 elif path == "/api/health":
                     self._json(

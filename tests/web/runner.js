@@ -34,7 +34,7 @@ const store = new Map();
 const sandbox = {
   console,
   document: {
-    title: '', activeElement: null,
+    title: '', activeElement: null, compatMode: 'CSS1Compat',
     getElementById: element, createElement: element,
     querySelector() { return null; }, querySelectorAll() { return []; },
   },
