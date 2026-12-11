@@ -849,7 +849,7 @@ WORKFLOW_SCRIPTS = ("workflow.js",)
 MERMAID_ROUTE = "/vendor/mermaid.js"
 VENDOR_DIR = Path(__file__).resolve().parent.parent / "vendor"
 MERMAID_FILE = VENDOR_DIR / "mermaid" / "mermaid.min.js"
-# Unreleased - KaTeX, for the math a model writes in a goal or a task. Always on, when the
+# 3.3.1 - KaTeX, for the math a model writes in a goal or a task. Always on, when the
 # pinned file is there; without it math.js shows the text as the model wrote it.
 KATEX_ROUTE = "/vendor/katex.js"
 KATEX_FILE = VENDOR_DIR / "katex" / "katex.min.js"

@@ -184,6 +184,11 @@ for the same reason; `smoke_gate_and_run` is the default flow end to end.
   order, and the `WORKFLOW` revision both ways.
 - `tests/test_workflow_page.py` - the page: nothing of it without the flag, the route and
   the hash check, the card under node, `decide` the same as app.js's but for one field.
+- `tests/test_math_page.py` (3.3.1) - math in plan text: katex.js in the page only when
+  the server has the pinned file, the route and the hash check, and `math()` under node with
+  and without KaTeX - each delimiter, `$` that stays text, JSON escapes put back, a formula
+  that does not parse, markup that cannot get through, a card. The MathML layout itself was
+  checked in a browser on a page seeded with math (Edge/Chromium, Cambria Math).
 - `tests/smoke_workflow.py` - a real stdio server with the flag on and plain HTTP as the
   human.
 - **The real-parser check** is manual: build the corpus of canonical texts (the lint tests'

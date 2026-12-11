@@ -9,7 +9,7 @@ it forces a `PLAN → HUMAN APPROVAL → EXECUTE → REPORT` lifecycle and physi
 agent loop until a human approves. **Zero third-party dependencies** — Python 3.9+ standard
 library only, because the deployment target has no package index.
 
-Current version: **3.3.0** · 1035 unit tests + 8 end-to-end smoke tests, all passing.
+Current version: **3.3.1** · 1049 unit tests + 8 end-to-end smoke tests, all passing.
 
 ---
 
@@ -96,6 +96,10 @@ manual and the original phase design records.
    the flag off it is not read, not served, and not in the page; a missing or altered file
    only makes the page show the workflow as text - the gate never depends on it. Any other
    third-party file needs its own line here.
+   1b. **KaTeX (3.3.1), in the browser, for math in plan text.** `vendor/katex/katex.min.js`,
+   pinned the same way, served on `/vendor/katex.js` whatever the flags. The page loads it
+   only when the server has the pinned file; without it (a `--no-vendor` package, or an
+   altered file) math shows as the model wrote it. The gate never depends on it.
 2. **The server never crashes a call.** Every tool result carries `ok / plan_status /
    next_action / next_action_hint`. Errors return `ok:false` with a corrective `next_action`,
    never a raw exception.

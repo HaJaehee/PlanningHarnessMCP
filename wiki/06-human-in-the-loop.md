@@ -158,7 +158,7 @@ Whatever the human clicks afterwards is collected on the **next tool call of any
 (`_apply_late_decision`, audited `late_decision_applied`) and applied. A late decision is only
 honoured for the exact plan version that was on screen (fingerprint), else discarded.
 
-### Taking a decided card off the page (unreleased)
+### Taking a decided card off the page (3.3.1)
 
 A decided card ("plan_… — 승인되었습니다 · 에이전트가 이 결정을 반영합니다") stays until
 its agent collects the decision. An agent that has stopped never does, and the card used to
@@ -172,6 +172,33 @@ approved, rejected, sent back, or the halt card's continue/cancel.
   comes back still collects exactly what was decided (`claim` / `claim_for_plan` are
   unchanged). An undecided request cannot be dismissed (`ok: false`): someone may be
   waiting on it. No `confirm`: nothing is lost.
+
+### Math in plan text (3.3.1)
+
+A model may write math in a goal or a task (`$x^2$`, `\(x^2\)`, `$$...$$`, `\[...\]`), and the
+page showed it as source. `planning/web/math.js` draws it with the bundled KaTeX
+(`vendor/katex/katex.min.js`, 0.19.1, MIT, 270 KB; ground rule 1b) as **MathML**, which the
+browser lays out in the system math font (Cambria Math on Windows): no stylesheet, no font
+files, one route (`/vendor/katex.js`), always on when the pinned file is there.
+
+- **Where:** what the model wrote as the plan - goal, overview, agent note, task titles,
+  previous titles, criteria, option titles and reasons - on plan, completion, halt and run
+  cards. Evidence, file paths, the human's own notes and the workflow diagram are not.
+  `views.js` writes these as `${math(x)}` in place of `${x}`; text with no math comes out
+  byte-identical (`tests/web/golden.txt` is unchanged).
+- **`$` is conservative.** `$$`, `\(\)`, `\[\]` always count. `$...$` counts only on one line,
+  with no space just inside either `$` and no ASCII letter or digit just outside either:
+  `$HOME`, `US$5`, `$5, $10`, `$10 정도 ($HOME` stay text.
+- **JSON escapes are put back.** A model that writes `"\frac"` in a JSON argument sends a form
+  feed and `rac` (`\b`, `\t`, `\r`, `\n` likewise: `\beta`, `\times`, `\rho`, `\neq`). Inside
+  a formula only, those characters become the backslash and letter again; a line break only
+  before what follows `\n` in a known command (`\neq`, `\nabla`, `\nu`, ...), since display
+  math may break lines. The stored text is not touched - the fingerprint is the model's text.
+  `\u...` commands (`\underline`) are not recoverable: JSON rejects them before the server.
+- **The human approves what they read.** Each formula carries its source as a tooltip, so
+  `\phantom` or `\color` cannot hide what was written. `trust: false` (no `\href`, no
+  `\includegraphics`), `maxSize`/`maxExpand` capped; a formula that does not parse, or a page
+  without KaTeX, shows the text exactly as written.
 
 ## Two enforcement layers
 

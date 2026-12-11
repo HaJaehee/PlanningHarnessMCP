@@ -1,12 +1,12 @@
 # planning-mcp (PlanningHarnessMCP)
 
-**버전: 3.3.0** · MCP 서버 이름: `planning-mcp` · 버전 단일 출처: `planning/config.py`의 `SERVER_VERSION` (MCP `initialize` 응답의 `serverInfo.version`으로 보고됩니다)
+**버전: 3.3.1** · MCP 서버 이름: `planning-mcp` · 버전 단일 출처: `planning/config.py`의 `SERVER_VERSION` (MCP `initialize` 응답의 `serverInfo.version`으로 보고됩니다)
 
 AnythingLLM Agent Mode를 위한 경량 **계획·작업 관리 MCP 서버입니다**. 폐쇄망 환경에서 성능이 제한적인 사내 LLM이 기억에만 의존하여 즉각 답변하는 대신, `계획 → 사람 승인 → 실행 → 보고`의 생애주기를 준수하도록 하네스(Harness)를 제공합니다.
 
 **외부 의존성이 없습니다 (0개).** Python 3.9 이상 표준 라이브러리만 사용하므로 `pip install`이 필요하지 않습니다. 외부 패키지 저장소에 접근할 수 없는 폐쇄망 환경에서 매우 유용합니다.
 
-> **예외 한 가지 (3.3.0):** `ADVANCED_WORKFLOW_PLANNING=1`로 워크플로우 다이어그램 기능을 활성화하면 승인 페이지가 브라우저에서 mermaid.js(MIT)를 사용합니다. 이 에셋은 `vendor/` 디렉터리에 버전과 SHA-256 해시를 고정하여 함께 패키징하며, 추가로 설치해야 하는 Python 패키지는 여전히 없습니다(`requirements.txt` 없음). 기능을 비활성화하면(기본값) 해당 파일을 읽거나 브라우저로 전송하지 않습니다.
+> **예외 두 가지 (3.3.0, 3.3.1):** `ADVANCED_WORKFLOW_PLANNING=1`로 워크플로우 다이어그램 기능을 활성화하면 승인 페이지가 브라우저에서 mermaid.js(MIT)를 사용합니다. 이 에셋은 `vendor/` 디렉터리에 버전과 SHA-256 해시를 고정하여 함께 패키징하며, 추가로 설치해야 하는 Python 패키지는 여전히 없습니다(`requirements.txt` 없음). 기능을 비활성화하면(기본값) 해당 파일을 읽거나 브라우저로 전송하지 않습니다. 또한 3.3.1부터는 에이전트가 계획·태스크에 적은 LaTeX 수식을 승인 페이지가 KaTeX(MIT)로 렌더링합니다. KaTeX도 같은 방식으로 `vendor/`에 고정되어 있으며, 파일이 없으면 수식을 원문 그대로 표시합니다.
 
 ---
 

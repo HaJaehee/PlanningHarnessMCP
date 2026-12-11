@@ -621,12 +621,23 @@ model reads. Committed on `develop` step by step, the suite green at each:
   `tools/page_preview.py` serves `tests/web/fixtures.json` in a browser. 948 unit tests.
   How each step was shown not to change the page: [07](07-testing.md#the-approval-page-planningweb).
 
-### Unreleased — taking a decided card off the page
-A decided card stayed on the page until its agent collected the decision - for good, when
-the agent had stopped. Each decided card now has a small [목록에서 지우기] button
-(`POST /api/dismiss`). It hides the card only: the decision stays queued and still reaches
-the agent if it comes back. Undecided requests cannot be dismissed. See
-[06](06-human-in-the-loop.md#taking-a-decided-card-off-the-page-unreleased).
+### 3.3.1 — math in plan text; taking a decided card off the page
+
+**Math in plan text.** LaTeX a model wrote in a goal or a task (`$x^2$`, `\(...\)`, `$$...$$`,
+`\[...\]`) showed as source on the approval and run cards. The page now draws it with
+bundled KaTeX 0.19.1 as MathML (`planning/web/math.js`, `vendor/katex/`, ground rule 1b),
+puts back the backslashes JSON turned into control characters (`\frac` arriving as form
+feed + `rac`), and keeps `$` in ordinary text (`$HOME`, `$5, $10`) as text. Without the
+file, math shows as written. See [06](06-human-in-the-loop.md#math-in-plan-text-331).
+
+**Taking a decided card off the page.** A decided card stayed on the page until its agent
+collected the decision - for good, when the agent had stopped. Each decided card now has a
+small [목록에서 지우기] button (`POST /api/dismiss`). It hides the card only: the decision
+stays queued and still reaches the agent if it comes back. Undecided requests cannot be
+dismissed. See [06](06-human-in-the-loop.md#taking-a-decided-card-off-the-page-331).
+
+Nothing the model reads changed - tool text, hints and `agents.md` are as in 3.3.0.
+1049 unit tests + 8 smoke.
 
 ---
 

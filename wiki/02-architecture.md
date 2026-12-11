@@ -37,7 +37,7 @@ SSE transport.
 | `handlers.py` | The 4 tool implementations + plan routing + blocking-approval wait + late-decision collection. |
 | `store.py` | `plan_state.json` persistence: atomic writes, corruption quarantine, retention pruning, audit log, **transactions** (thread + cross-process). |
 | `approval.py` | `ApprovalStore` (shared file-backed queue) + `ApprovalServer` (the single localhost page) + `RunBoard`. Assembles the page from `web/` once, at import. |
-| `web/` | The approval page as plain files: `page.html`, `page.css`, and the scripts listed in `approval.PAGE_SCRIPTS`, in load order. Served inline as one response - no static routes. With `ADVANCED_WORKFLOW_PLANNING=1` (3.3) the page also gets `workflow.css`, `workflow.js` (after `app.js`) and `vendor/mermaid.js` on the one fixed route `/vendor/mermaid.js`. |
+| `web/` | The approval page as plain files: `page.html`, `page.css`, and the scripts listed in `approval.PAGE_SCRIPTS`, in load order. Served inline as one response - no static routes. With `ADVANCED_WORKFLOW_PLANNING=1` (3.3) the page also gets `workflow.css`, `workflow.js` (after `app.js`) and `vendor/mermaid.js` on the one fixed route `/vendor/mermaid.js`. When the pinned `vendor/katex/katex.min.js` is there (3.3.1) the page also loads it from `/vendor/katex.js`, and `math.js` draws the math in plan text with it. |
 | `filelock.py` | OS-level advisory locking (`msvcrt` / `fcntl`), non-blocking with a retry loop. Shared by both stores. |
 | `protocol.py` | Minimal MCP / JSON-RPC 2.0. `initialize`, `tools/list`, `tools/call`, `ping`, batch. |
 | `transport.py` | `serve_stdio` (threaded) and `serve_sse`, plus notifiers for progress heartbeats. |

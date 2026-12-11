@@ -1,6 +1,15 @@
 # 11 · Status and Next Steps
 
-## Current state (as of version 3.3.0, 2026-11-18)
+## Current state (as of version 3.3.1, 2026-12-11)
+
+- **3.3.1, 2026-12-11 - math in plan text; taking a decided card off the page.** The
+  approval and run cards draw the LaTeX a model writes in a goal or a task with bundled
+  KaTeX (MathML, `vendor/katex/`, ground rule 1b), repairing the backslashes JSON eats; a
+  decided card can be taken off the page with [목록에서 지우기]. Committed on `develop`; not
+  pushed; the package was not rebuilt. 1049 unit tests + 8 smoke. **No prompt repaste:**
+  nothing the model reads changed. Field questions: which browser the corporate PC has
+  (MathML needs Chromium 109+); how often a formula falls back to source (it does not
+  parse, or uses a `\u...` command JSON rejects).
 
 - **3.3.0, 2026-11-18 - the workflow diagram.** `ADVANCED_WORKFLOW_PLANNING=1`
   adds a Mermaid flowchart to the plan, drawn on the approval page with node comments and
