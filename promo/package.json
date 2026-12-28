@@ -5,7 +5,8 @@
   "description": "Motion-graphics promo for planning-mcp. Not part of the server or its package.",
   "scripts": {
     "cards": "python3 capture_cards.py",
-    "render": "node render.mjs"
+    "render": "node render.mjs",
+    "sound": "python3 sound.py"
   },
   "devDependencies": {
     "@fontsource/ibm-plex-mono": "^6.0.1",

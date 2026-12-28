@@ -1,3 +1,4 @@
 node_modules/
 stills/
 *.mp4
+*.wav

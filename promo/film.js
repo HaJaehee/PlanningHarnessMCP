@@ -318,6 +318,8 @@ tl.fromTo(cam, { shake: 0.35 }, { shake: 0, duration: 0.4, immediateRender: fals
 const denied = el('code', GATE - 556, 172, 'APPROVAL_PENDING', `z-index:21;color:${RED_LIT}`);
 const denied2 = el('t', GATE - 556, 220, '사람의 답이 아직 없습니다', `z-index:21;font-size:34px;font-weight:600`);
 pop(denied, 29.1, { origin: '0% 50%' }); pop(denied2, 29.2, { origin: '0% 50%' });
+cue(28.1, 'slip', '모델이 만든 승인 값');
+cue(28.55, 'throw', '게이트로 던짐');
 cue(29.0, 'bounce', '스스로 승인 시도가 튕겨 나옴');
 during(forged, 28.05, 30.9);
 tl.to([forged, denied, denied2], { autoAlpha: 0, duration: 0.25 }, 30.4);
@@ -356,6 +358,8 @@ const refuse = (node, t) => {
   buzz(node, t);
   cue(t, 'error', '보고 반려');
 };
+[34.0, 36.0, 38.0, 40.0].forEach((t) => cue(t, 'slip', '완료 보고'));
+[35.0, 39.0, 44.0, 48.9].forEach((t) => cue(t, 'dash', '다음 태스크로'));
 const accept = (node, t) =>
   tl.to(node, { borderColor: GREEN, duration: 0.1 }, t).to(node.querySelector('b'), { backgroundColor: GREEN, duration: 0.1 }, t);
 const bounce = (x, t) => {
@@ -584,7 +588,9 @@ to(dot, 68.4, 1.8, { x: FORK }, 'power3.inOut');
 show(sideways, 69.2, { gap: 0.12 });
 tl.to(atSeoul, { attr: { opacity: 1 }, duration: 0.3 }, 69.8);
 to(dot, 70.4, 1.5, { way: 1 }, 'power2.inOut');
+cue(69.8, 'station-seoul', '서울역이 나타남');
 cue(70.5, 'veer', '점이 옆으로 샘');
+cue(71.05, 'station-busan', '부산역을 지남');
 tl.to(branch, { attr: { opacity: 0.22 }, duration: 0.3 }, 70.2);
 show(seoul, 70.5, { gap: 0.12 });
 tl.to(atBusan, { attr: { opacity: 1 }, duration: 0.2 }, 70.8).to(atBusan, { attr: { fill: RED }, duration: 0.12 }, 71.05);
@@ -593,6 +599,7 @@ to(dot, 72.0, 0.35, { r: 20, y: -67 }, 'back.out(2)');
 cue(72.0, 'final-hit', '점이 마침표가 됨');
 const sign2 = type('PlanningHarnessMCP', LEFT + 6, LOWER + 74, 60, { cls: 'ink', weight: 800 });
 show(sign2, 73.0);
+cue(73.0, 'resolve', '제품명. 음악이 제자리로 돌아옴');
 const small = `color:${INK};font-size:34px;z-index:4;white-space:nowrap`;
 const sign3 = el('mono', LEFT + 6, LOWER + 160, 'github.com/HaJaehee/PlanningHarnessMCP', small);
 const sign4 = el('mono', right, LOWER + 160, 'v3.3.1 · MIT License', `${small};transform:translateX(-100%)`);
