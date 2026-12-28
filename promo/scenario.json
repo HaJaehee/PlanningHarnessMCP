@@ -1,0 +1,69 @@
+{
+  "_about": "The one plan the promo follows, in the shape of tests/web/fixtures.json. capture_cards.py draws it with the server's own approval page.",
+  "requests": [
+    {
+      "id": "promo-plan", "plan_id": "plan_20261228_0001",
+      "goal": "3분기 매출 보고서를 요약해 팀장에게 메일로 보낸다",
+      "summary": "보고서에서 매출을 집계하고, 다섯 줄로 요약한 뒤 팀장에게 보냅니다.",
+      "phase": "PLAN", "version": "@page", "agent_waiting": true,
+      "tasks": [
+        {"task_id": 1, "title": "3분기 매출 보고서 파일 찾기", "status": "PENDING"},
+        {"task_id": 2, "title": "엑셀 피벗으로 매출 집계", "status": "PENDING", "topic": "집계 방식",
+         "options": [
+           {"title": "엑셀 피벗으로 매출 집계", "reason": "보고서 서식이 그대로 유지됨"},
+           {"title": "CSV로 내보내 스크립트로 집계", "reason": "빠르고 다시 돌리기 쉬움"}
+         ]},
+        {"task_id": 3, "title": "다섯 줄 요약 작성", "status": "PENDING",
+         "done_when": "summary.md에 요약 5줄이 있다"},
+        {"task_id": 4, "title": "팀장에게 메일 발송", "status": "PENDING"}
+      ]
+    },
+    {
+      "id": "promo-done", "plan_id": "plan_20261228_0001",
+      "goal": "3분기 매출 보고서를 요약해 팀장에게 메일로 보낸다",
+      "summary": "", "phase": "COMPLETION", "version": "@page", "agent_waiting": true,
+      "tasks": [
+        {"task_id": 1, "title": "3분기 매출 보고서 파일 찾기", "status": "DONE",
+         "result_log": "D:/reports/q3_sales.xlsx 를 찾았습니다. 시트 3개.", "duration_sec": 12,
+         "checks": [{"path": "D:/reports/q3_sales.xlsx", "state": "old", "size": 48213, "source": "declared"}]},
+        {"task_id": 2, "title": "CSV로 내보내 스크립트로 집계", "status": "DONE", "chosen": 1,
+         "options": [
+           {"title": "엑셀 피벗으로 매출 집계", "reason": "보고서 서식이 그대로 유지됨"},
+           {"title": "CSV로 내보내 스크립트로 집계", "reason": "빠르고 다시 돌리기 쉬움"}
+         ],
+         "result_log": "7·8·9월 합계 3행을 표로 만들었습니다.", "duration_sec": 74,
+         "checks": [{"path": "D:/reports/q3_total.csv", "state": "found", "size": 2048, "source": "declared"}]},
+        {"task_id": 3, "title": "다섯 줄 요약 작성", "status": "DONE",
+         "done_when": "summary.md에 요약 5줄이 있다",
+         "result_log": "월별 추이와 증감 원인을 5줄로 정리했습니다.", "duration_sec": 41,
+         "checks": [{"path": "D:/reports/summary.md", "state": "found", "size": 1126, "source": "declared"}]},
+        {"task_id": 4, "title": "메일 초안을 만들어 검토받기", "status": "DONE",
+         "result_log": "수신인, 제목, 본문을 채운 초안을 저장했습니다.", "duration_sec": 18,
+         "checks": [{"path": "D:/reports/mail_draft.eml", "state": "found", "size": 3277, "source": "declared"}]}
+      ]
+    },
+    {
+      "id": "promo-halt", "plan_id": "plan_20261228_0002",
+      "goal": "서버 오류 로그를 원인별로 분류한다",
+      "summary": "@halt", "phase": "HALT", "draft": true, "version": "@page", "agent_waiting": true,
+      "tasks": [
+        {"task_id": 1, "title": "오류 로그 모으기", "status": "PENDING"},
+        {"task_id": 2, "title": "원인별로 묶기", "status": "PENDING"},
+        {"task_id": 3, "title": "분류표 작성", "status": "PENDING"}
+      ]
+    }
+  ],
+  "runs": [
+    {
+      "plan_id": "plan_20261228_0001",
+      "goal": "3분기 매출 보고서를 요약해 팀장에게 메일로 보낸다",
+      "rev": "promo-r3", "version": "@page", "updated_at": 1798000000, "control": null,
+      "tasks": [
+        {"task_id": 1, "title": "3분기 매출 보고서 파일 찾기", "status": "DONE", "result_log": "D:/reports/q3_sales.xlsx 를 찾았습니다. 시트 3개.", "duration_sec": 12},
+        {"task_id": 2, "title": "CSV로 내보내 스크립트로 집계", "status": "DONE", "result_log": "7·8·9월 합계 3행을 표로 만들었습니다.", "duration_sec": 74},
+        {"task_id": 3, "title": "다섯 줄 요약 작성", "status": "IN_PROGRESS", "done_when": "summary.md에 요약 5줄이 있다"},
+        {"task_id": 4, "title": "팀장에게 메일 발송", "status": "PENDING"}
+      ]
+    }
+  ]
+}

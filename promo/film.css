@@ -1,0 +1,52 @@
+/* Colours are the approval page's own (planning/web/page.css): amber means a person is
+   needed, green what a person or the server confirmed, red what was refused. */
+@font-face{font-family:"Wanted Sans";font-weight:400 1000;font-display:block;
+  src:url(node_modules/wanted-sans/fonts/variable/WantedSansVariable.ttf)}
+@font-face{font-family:"Plex Mono";font-weight:500;font-display:block;
+  src:url(node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2)}
+@font-face{font-family:"Plex Mono";font-weight:600;font-display:block;
+  src:url(node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-600-normal.woff2)}
+:root{--night:#15171c;--night-ink:#e8eaed;--day:#f6f7f9;--ink:#16181d;
+  --amber:#d9a441;--amber-deep:#8a5a00;--green:#1a7f37;--green-lit:#5dbb77;
+  --red:#b42318;--red-lit:#f97066}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--night);overflow:hidden}
+#stage{position:relative;width:1920px;height:1080px;overflow:hidden;background:var(--night);
+  font-family:"Wanted Sans",sans-serif;color:var(--night-ink)}
+#world{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0}
+#world>*,.at{position:absolute}
+svg{overflow:visible;left:0;top:0;width:1px;height:1px}
+.day{background:var(--day)}
+.t{white-space:nowrap;font-weight:800;letter-spacing:-.035em;line-height:1.16}
+.t.ink{color:var(--ink)}
+.t.c{transform:translateX(-50%);text-align:center}
+.t.r{transform:translateX(-100%);text-align:right}
+.l{display:block}
+/* One word, risen into place from behind its own baseline. */
+.w{display:inline-block;overflow:hidden;vertical-align:top;padding:.08em .04em .14em;margin:-.08em -.04em -.14em}
+.w>i{display:inline-block;font-style:normal;will-change:auto}
+.mono{font-family:"Plex Mono","Wanted Sans",monospace;font-weight:500;letter-spacing:-.01em}
+.am{color:var(--amber)}.gr{color:var(--green)}.rd{color:var(--red)}
+.tag{white-space:nowrap;font-size:36px;font-weight:700;letter-spacing:0;transform:translateX(-50%)}
+/* What the model reports at a station: a status cell and its sentence. */
+.slip{display:flex;align-items:stretch;white-space:nowrap;background:#fff;color:var(--ink);
+  border:3px solid var(--ink);border-radius:6px;font-size:42px;font-weight:600;letter-spacing:-.02em}
+.slip b{font:600 32px/1 "Plex Mono",monospace;padding:22px 20px;background:var(--ink);color:#fff;
+  display:flex;align-items:center}
+.slip span{padding:14px 26px 16px 22px;display:block;line-height:1.25}
+.code{font:600 34px/1 "Plex Mono",monospace;white-space:nowrap}
+.verdict{white-space:nowrap;font-size:36px;font-weight:700;letter-spacing:-.02em;color:var(--green)}
+.folder{width:760px;background:#fff;border:3px solid var(--ink);border-radius:6px;color:var(--ink);
+  font:500 32px/1 "Plex Mono","Wanted Sans",monospace;overflow:hidden}
+.folder p{margin:0;padding:18px 24px;display:flex;justify-content:space-between;
+  border-top:2px solid #e6e8eb;position:relative}
+.folder p:first-child{border-top:0;background:var(--ink);color:#fff}
+.folder em{font-style:normal;opacity:.55}
+.note{background:var(--amber);color:var(--ink);border-radius:6px;padding:20px 28px 22px;
+  font-size:46px;font-weight:700;letter-spacing:-.03em;white-space:nowrap}
+.btn{background:var(--green);color:#fff;border-radius:6px;padding:16px 34px 18px;font-size:38px;
+  font-weight:700;white-space:nowrap}
+.pane{overflow:hidden}
+.cardhost{position:absolute;left:0;top:0;width:720px;transform-origin:0 0}
+.human{white-space:nowrap;font-size:24px;font-weight:800;background:var(--amber);color:var(--ink);
+  border-radius:4px;padding:5px 12px 6px}

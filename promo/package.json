@@ -1,0 +1,15 @@
+{
+  "name": "planning-mcp-promo",
+  "private": true,
+  "type": "module",
+  "description": "Motion-graphics promo for planning-mcp. Not part of the server or its package.",
+  "scripts": {
+    "cards": "python3 capture_cards.py",
+    "render": "node render.mjs"
+  },
+  "devDependencies": {
+    "@fontsource/ibm-plex-mono": "^6.0.1",
+    "gsap": "^3.15.1",
+    "wanted-sans": "^1.0.3"
+  }
+}
