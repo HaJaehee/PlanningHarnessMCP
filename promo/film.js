@@ -69,7 +69,7 @@ function buzz(node, t, amp = 16) {
 const cam = { x: 0, y: -90, s: 1, follow: 0, off: 0, shake: 0 };
 const dot = { x: 0, y: 0, lap: 0, r: 17, press: 0, hue: 0, on: 1 };
 const gate = { y: -1500, hue: 0 }, gate2 = { y: -1500, hue: 0 }, hold = { y: -1500, hue: 0 };
-const ring = { rx: R, ry: R, w: 6, open: 0, blade: 0, hue: 0, cy: ZERO_Y };
+const ring = { rx: R, ry: R, w: 6, open: 0, blade: 0, hue: 0, cy: ZERO_Y, gone: 0 };
 const hand = { x: 0, y: 0, s: 1, on: 0 };
 
 const to = (obj, t, dur, vars, ease = 'power3.inOut') => tl.to(obj, { ...vars, duration: dur, ease }, t);
@@ -579,9 +579,10 @@ const place = () => {
   return { x: dot.x + R * Math.sin(a), y: dot.y - R * (1 - Math.cos(a)) };
 };
 function seek(t) {
-  tl.seek(Math.max(0, t - 1 / 60), false);
+  // Never exactly 0: the playhead resting there undoes the sets placed at 0.
+  tl.seek(Math.max(0, t - 1 / 60) + 0.001, false);
   const was = place();
-  tl.seek(t, false);
+  tl.seek(t + 0.001, false);
   const p = place();
   const dx = t > 0 ? p.x - was.x : 0, dy = t > 0 ? p.y - was.y : 0;
   const speed = Math.min(60, Math.hypot(dx, dy)), angle = (Math.atan2(dy, dx) * 180) / Math.PI;
