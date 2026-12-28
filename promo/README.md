@@ -1,6 +1,6 @@
 # 홍보 영상
 
-PlanningHarnessMCP 홍보 영상(76초, 1920x1080, 60fps, 무음)의 소스입니다. 서버 패키지에는 들어가지 않습니다.
+PlanningHarnessMCP 홍보 영상(78초, 1920x1080, 60fps, 무음)의 소스입니다. 서버 패키지에는 들어가지 않습니다.
 
 ```bash
 npm install

@@ -6,7 +6,7 @@
 // can be laid under it later; cues below lists where a sound effect would go.
 const tl = gsap.timeline({ paused: true, defaults: { ease: 'power3.out', duration: 0.6 } });
 const world = document.getElementById('world');
-const DURATION = 76;
+const DURATION = 78;
 const cues = [];
 const cue = (t, sound, what) => cues.push({ t, sound, what });
 
@@ -67,7 +67,7 @@ function buzz(node, t, amp = 16) {
 
 // ---- state that is drawn by hand each frame ---------------------------------
 const cam = { x: 0, y: -90, s: 1, follow: 0, off: 0, shake: 0 };
-const dot = { x: 0, y: 0, lap: 0, r: 17, press: 0, hue: 0, on: 1 };
+const dot = { x: 0, y: 0, lap: 0, way: 0, r: 17, press: 0, hue: 0, on: 1 };
 const gate = { y: -1500, hue: 0 }, gate2 = { y: -1500, hue: 0 }, hold = { y: -1500, hue: 0 };
 const ring = { rx: R, ry: R, w: 6, open: 0, blade: 0, hue: 0, cy: ZERO_Y, gone: 0 };
 const hand = { x: 0, y: 0, s: 1, on: 0 };
@@ -549,24 +549,54 @@ show(unit, 63.7);
 [pk, unit, ...facts].forEach((n) => { hide(n, 67.9); during(n, 63.3, 68.5); });
 
 // =============================================================================
-// 68-76  Rest
+// 68-78  Sideways: the line to Seoul goes on, the dot leaves it for Busan
 // =============================================================================
 tl.set(dot, { lap: 0, x: LOOP, on: 1 }, 68.35);
 to(ring, 67.85, 0.5, { rx: 8, ry: 8, w: 18, cy: 0 }, 'power3.in');
 tl.set(ring, { gone: 1 }, 68.35);
-const RESTX = END - 1000;
-to(cam, 68.4, 1.4, { x: RESTX, y: -130 });
+const RESTX = END - 1000, SAY = 172, LOWER = 322, LEFT = RESTX - 800;
+to(cam, 68.4, 1.5, { x: RESTX, y: 158 });
 cue(68.4, 'whoosh', '마지막 이동');
-const motto = type('부탁 대신 구조', RESTX - 720, -340, 236, { cls: 'ink', weight: 900 });
-to(dot, 68.4, 1.5, { x: RESTX - 720 + motto.offsetWidth + 46 }, 'power3.inOut');
-show(motto, 69.3, { gap: 0.12 });
-to(dot, 70.0, 0.35, { r: 27, y: -97 }, 'back.out(2)');
-cue(70.0, 'final-hit', '점이 마침표가 됨');
-const sign2 = type('PlanningHarnessMCP', RESTX - 696, 96, 60, { cls: 'ink', weight: 800 });
-show(sign2, 70.8);
-const sign3 = el('mono', RESTX - 696, 184, 'github.com/HaJaehee/PlanningHarnessMCP', `color:${INK};font-size:34px;z-index:4;white-space:nowrap`);
-const sign4 = el('mono', RESTX + 690, 184, 'v3.3.1 · MIT License', `color:${INK};font-size:34px;z-index:4;white-space:nowrap;transform:translateX(-100%)`);
-tl.fromTo([sign3, sign4], { opacity: 0 }, { opacity: 0.7, duration: 0.6 }, 71.2);
+
+// The words are the names of the stations under them.
+const say = { cls: 'ink', weight: 900 };
+const above = (y) => y - SAY * 1.44;
+const sideways = type('모로 가면', LEFT, above(0), SAY, say);
+const seoul = type('서울이 아니라', LEFT + sideways.offsetWidth + SAY * 0.22, above(0), SAY, say);
+const right = seoul.offsetLeft + seoul.offsetWidth;
+const busan = type('부산에 가니까', 0, above(LOWER), SAY, say);
+busan.style.left = `${right - busan.offsetWidth - 34}px`;
+const under = (node) => {                          // the middle of the word's first two letters
+  const w = words(node)[0].getBoundingClientRect(), o = world.getBoundingClientRect();
+  return w.left - o.left + w.width / 3;
+};
+const FORK = busan.offsetLeft - 268, STOP = right;
+const branchD = `M${FORK} 0 C${FORK + 70} 0 ${FORK + 84} 24 ${FORK + 104} 58 L${FORK + 204} ${LOWER - 58} `
+  + `C${FORK + 224} ${LOWER - 24} ${FORK + 238} ${LOWER} ${FORK + 308} ${LOWER} L${STOP} ${LOWER}`;
+const branch = shape(low, 'path', { d: branchD, fill: 'none', stroke: INK, 'stroke-width': 3, opacity: 0 });
+const wakeOff = shape(low, 'path', { d: branchD, fill: 'none', stroke: INK, 'stroke-width': 6, pathLength: 1 });
+const branchLen = branch.getTotalLength();
+const stop = (node, y, stroke) => shape(high, 'circle', { cx: under(node), cy: y, r: 17, fill: DAY, stroke, 'stroke-width': 7, opacity: 0 });
+const atSeoul = stop(seoul, 0, GREEN), atBusan = stop(busan, LOWER, RED);
+high.append(tail, body, halo);                     // the dot passes over the stations
+
+to(dot, 68.4, 1.8, { x: FORK }, 'power3.inOut');
+show(sideways, 69.2, { gap: 0.12 });
+tl.to(atSeoul, { attr: { opacity: 1 }, duration: 0.3 }, 69.8);
+to(dot, 70.4, 1.5, { way: 1 }, 'power2.inOut');
+cue(70.5, 'veer', '점이 옆으로 샘');
+tl.to(branch, { attr: { opacity: 0.22 }, duration: 0.3 }, 70.2);
+show(seoul, 70.5, { gap: 0.12 });
+tl.to(atBusan, { attr: { opacity: 1 }, duration: 0.2 }, 70.8).to(atBusan, { attr: { fill: RED }, duration: 0.12 }, 71.05);
+show(busan, 70.9, { gap: 0.14 });
+to(dot, 72.0, 0.35, { r: 20, y: -67 }, 'back.out(2)');
+cue(72.0, 'final-hit', '점이 마침표가 됨');
+const sign2 = type('PlanningHarnessMCP', LEFT + 6, LOWER + 74, 60, { cls: 'ink', weight: 800 });
+show(sign2, 73.0);
+const small = `color:${INK};font-size:34px;z-index:4;white-space:nowrap`;
+const sign3 = el('mono', LEFT + 6, LOWER + 160, 'github.com/HaJaehee/PlanningHarnessMCP', small);
+const sign4 = el('mono', right, LOWER + 160, 'v3.3.1 · MIT License', `${small};transform:translateX(-100%)`);
+tl.fromTo([sign3, sign4], { opacity: 0 }, { opacity: 0.7, duration: 0.6 }, 73.4);
 tl.set({}, {}, DURATION);
 
 // =============================================================================
@@ -575,6 +605,10 @@ tl.set({}, {}, DURATION);
 const mix = gsap.utils.interpolate;
 const set = (node, attrs) => { for (const k in attrs) node.setAttribute(k, attrs[k]); };
 const place = () => {
+  if (dot.way > 0) {
+    const at = branch.getPointAtLength(dot.way * branchLen);
+    return { x: at.x, y: at.y + dot.y };
+  }
   const a = dot.lap * Math.PI * 2;
   return { x: dot.x + R * Math.sin(a), y: dot.y - R * (1 - Math.cos(a)) };
 };
@@ -608,6 +642,7 @@ function seek(t) {
 
   set(wakeNight, { x2: Math.min(dot.x, GATE) });
   set(wakeDay, { x2: Math.max(GATE, dot.x) });
+  set(wakeOff, { 'stroke-dasharray': `${dot.way} 2`, visibility: dot.way > 0 ? 'visible' : 'hidden' });
 
   for (const [node, g] of [[bar, gate], [bar2, gate2], [barHold, hold]]) {
     set(node, { transform: `translate(0 ${g.y})`, fill: mix(AMBER, GREEN, g.hue), visibility: g.y < -1400 ? 'hidden' : 'visible' });
