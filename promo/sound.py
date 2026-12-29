@@ -1,6 +1,6 @@
-"""Make the film's music and sound effects from nothing, and lay them under film.mp4.
+"""Make the film's music and sound effects from nothing, and lay them under out/film.mp4.
 
-    python3 sound.py                 # film.mp4 + cues.csv -> promo.mp4
+    python3 sound.py                 # out/film.mp4 + cues.csv -> out/promo.mp4
     python3 sound.py --stems DIR     # also music.wav, sfx.wav and mix.wav
 
 Every sound is computed here, so there is no sample or licence to look after. Needs numpy
@@ -24,6 +24,7 @@ from pathlib import Path
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
+OUT = HERE / "out"
 SR = 48000
 LENGTH = 78.0
 N = int(SR * LENGTH)
@@ -752,19 +753,19 @@ def main() -> int:
     mix = limit((m + e) * gain, ceiling)
     print(f"loudness {loudness(mix):.1f} LUFS, peak {20 * np.log10(np.abs(mix).max()):.1f} dB")
 
-    where = stems or HERE
+    where = stems or OUT
     where.mkdir(parents=True, exist_ok=True)
     save(where / "mix.wav", mix)
     if stems:
         save(where / "music.wav", m * gain * 0.7)
         save(where / "sfx.wav", e * gain * 0.7)
-    film = HERE / "film.mp4"
+    film = OUT / "film.mp4"
     if not film.exists():
-        print("film.mp4 is not here: node render.mjs makes it", file=sys.stderr)
+        print("out/film.mp4 is not here: node render.mjs makes it", file=sys.stderr)
         return 1
     return subprocess.call(["ffmpeg", "-y", "-loglevel", "error", "-i", str(film), "-i", str(where / "mix.wav"),
                             "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "256k",
-                            "-movflags", "+faststart", str(HERE / "promo.mp4")])
+                            "-movflags", "+faststart", str(OUT / "promo.mp4")])
 
 
 if __name__ == "__main__":

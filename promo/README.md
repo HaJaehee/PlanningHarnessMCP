@@ -4,11 +4,13 @@ PlanningHarnessMCP 홍보 영상(78초, 1920x1080, 60fps)의 소스입니다. �
 
 ```bash
 npm install
-node render.mjs                                      # 소리 없는 film.mp4 와 cues.csv
-python3 sound.py                                     # 소리를 입힌 promo.mp4
-node render.mjs --blur 1 --from 20 --to 34 --out part.mp4   # 한 구간만 빠르게
-node render.mjs --stills 14,29,58                    # stills/ 에 그 순간의 그림
+node render.mjs                                      # 소리 없는 out/film.mp4 와 cues.csv
+python3 sound.py                                     # 소리를 입힌 out/promo.mp4
+node render.mjs --blur 1 --from 20 --to 34 --out part.mp4   # 한 구간만 빠르게 (out/part.mp4)
+node render.mjs --stills 14,29,58                    # out/stills/ 에 그 순간의 그림
 ```
+
+만든 파일은 모두 `out/`에 모이고 git에는 올라가지 않습니다. `--out`에 준 상대 경로도 `out/` 기준입니다.
 
 Playwright(Chromium), ffmpeg, numpy가 있어야 합니다. 기본값은 모션 블러 때문에 프레임마다 8장을 그려 오래 걸립니다. 여러 구간을 `--from`, `--to`로 나눠 동시에 돌린 뒤 이어 붙여도 됩니다.
 

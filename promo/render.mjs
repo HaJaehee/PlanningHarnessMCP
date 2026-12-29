@@ -1,5 +1,6 @@
-// node render.mjs                      film.mp4, 1920x1080, 60 fps, no sound
-// node render.mjs --stills 3,14.2,25   stills/*.png at those seconds, to look at
+// Everything it makes goes to out/, except cues.csv, which is source for sound.py.
+// node render.mjs                      out/film.mp4, 1920x1080, 60 fps, no sound
+// node render.mjs --stills 3,14.2,25   out/stills/*.png at those seconds, to look at
 // node render.mjs --blur 1 --from 20 --to 34 --out part.mp4   a quick look at one part
 import http from 'node:http';
 import { once } from 'node:events';
@@ -11,6 +12,8 @@ import path from 'node:path';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.dirname(here);
+const outDir = path.join(here, 'out');
+mkdirSync(outDir, { recursive: true });
 const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`);
   return i < 0 ? fallback : process.argv[i + 1];
@@ -42,7 +45,7 @@ async function open() {
 
 const stills = arg('stills');
 if (stills) {
-  const dir = path.join(here, 'stills');
+  const dir = path.join(outDir, 'stills');
   mkdirSync(dir, { recursive: true });
   const { browser, page } = await open();
   for (const t of stills.split(',').map(Number)) {
@@ -62,7 +65,7 @@ if (stills) {
   const first = Math.round(Number(arg('from', 0)) * fps);
   const total = (Math.round(Number(arg('to', duration)) * fps) - first) * blur;
 
-  const out = path.resolve(here, arg('out', 'film.mp4'));
+  const out = path.resolve(outDir, arg('out', 'film.mp4'));
   const mean = blur > 1 ? `tmix=frames=${blur},select='eq(mod(n,${blur}),${blur - 1})',setpts=N/${fps}/TB,` : '';
   const enc = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-c:v', 'mjpeg',
     '-framerate', String(fps * blur), '-i', '-', '-vf',
