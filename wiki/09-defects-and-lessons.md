@@ -732,6 +732,23 @@ page gets a 503 and keeps its screen. A decision whose plan was not saved goes b
 **Lesson:** a guard that falls back to "allow" when it cannot look is off exactly when it is
 needed. And fix the class, not the file: D35's shape was in three files.
 
+<a id="d37"></a>
+## D37 — one click was applied again and again (found after 3.3.1)
+
+**Symptom:** none reported; reproduced with a real lock that allows reading `approval.json` but not
+replacing it. An approval that had expired ran without being asked again; a request for changes
+threw out the redraft that answered it; the loop breaker never counted the repeated calls.
+**Root cause:** `ApprovalStore._take` handed the decision over without checking that removing it
+had been saved. While the plan's fingerprint stayed the same, every call found it again - and a
+late decision is applied before expiry is checked, which renewed the approval.
+**Fix:** a decision that cannot be removed is not applied. A waiting call polls again. Any other
+call fails with `StoreWriteError` instead of continuing as if there were no decision: a decided
+request no longer counts as pending, so the model's own APPROVED would pass over the human's
+REJECTED.
+**Not changed:** an approval clicked but never collected has no expiry of its own. Whenever the next
+call comes - 30 days later in the test - it is applied as if fresh, lock or no lock.
+**Lesson:** consuming is a write. Act on what was taken only once the taking is on disk.
+
 [typescript-sdk#849]: https://github.com/modelcontextprotocol/typescript-sdk/pull/849
 
 ## Where the next bug probably is
@@ -761,9 +778,6 @@ areas still are:
   are tested by drawing them; what a click, a keystroke or a redraw does is pinned by its
   code and checked by hand in a browser, never run by a test. [D32](#d32) lived there. A
   test DOM, or a browser driven from the suite, would close it.
-- **`ApprovalStore._take` ignores a failed write.** The decision is applied but stays on the
-  queue, so the next call may find and apply it again. `RunBoard.take` refuses in that case.
-  Found by reading, not reproduced.
 - `models.py` serialization round-trips at the boundaries (unusual `from_dict` inputs, huge task
   counts, retention pruning interacting with multi-plan).
 - `config.py` env-var parsing (already partly covered, but not every coercion path).

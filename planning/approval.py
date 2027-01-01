@@ -47,7 +47,7 @@ from .choices import validate_page_choices
 from .config import SERVER_AUTHOR, SERVER_AUTHOR_EMAIL, SERVER_VERSION
 from .evidence import validate_page_criteria
 from .filelock import exclusive
-from .store import StoreReadError, read_shared
+from .store import StoreReadError, StoreWriteError, read_shared
 
 log = logging.getLogger("planning-mcp.approval")
 
@@ -614,6 +614,9 @@ class ApprovalStore:
         )
 
     def _take(self, match) -> Verdict | None:
+        """Remove the matching decision and return it. Raises StoreWriteError when it
+        could not be removed: one that stays queued would be applied again by a later
+        call, which brought an expired approval back to life (D37)."""
         with exclusive(self.lock_path):
             queue = self._requests(self.read())
             for entry in queue:
@@ -621,20 +624,28 @@ class ApprovalStore:
                 if verdict is None:
                     continue
                 queue = [r for r in queue if r.get("id") != entry.get("id")]
-                self._write({"requests": queue})
-                return verdict if isinstance(verdict, Verdict) else None
+                removed = self._write({"requests": queue})
+                if not isinstance(verdict, Verdict):
+                    return None
+                if not removed:
+                    raise StoreWriteError("could not take the decision off the queue")
+                return verdict
             return None
 
     @_unless_unreadable(None)
     def claim(self, request_id: str) -> Verdict | None:
-        """Consume the decision for a specific request. Used by the blocking waiter."""
+        """Consume the decision for a specific request. Used by the blocking waiter,
+        which asks again in a moment when the decision could not be taken."""
 
         def match(entry):
             if entry.get("id") != request_id or not entry.get("decision"):
                 return None
             return self._verdict(entry)
 
-        return self._take(match)
+        try:
+            return self._take(match)
+        except StoreWriteError:
+            return None
 
     @_unless_unreadable(False)
     def put_back(self, verdict: Verdict) -> bool:
@@ -655,6 +666,10 @@ class ApprovalStore:
 
         Only honoured for the exact plan version that was on screen - the human agreed
         to what they saw, not to whatever the plan became afterwards.
+
+        Raises rather than answering "no decision" when there is one that could not be
+        taken: the request no longer counts as pending, so the call would go on and the
+        model's own APPROVED would be accepted over the human's REJECTED.
         """
 
         def match(entry):

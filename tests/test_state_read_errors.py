@@ -1,4 +1,4 @@
-"""A state file that cannot be read is not a corrupt or an empty one (D35, D36).
+"""A shared file another program is holding must not change what was decided (D35-D37).
 
 Another program holding plan_state.json for a moment used to cost every plan in it: the
 good file was quarantined, or - when even the rename was refused - overwritten by the next
@@ -28,7 +28,7 @@ from planning import store as store_module  # noqa: E402
 from planning.approval import ApprovalServer, ApprovalStore, RunBoard  # noqa: E402
 from planning.config import Config  # noqa: E402
 from planning.handlers import PlanningHandlers  # noqa: E402
-from planning.store import Store, StoreReadError  # noqa: E402
+from planning.store import Store, StoreReadError, StoreWriteError  # noqa: E402
 
 REAL_READ = Path.read_bytes
 STATE, QUEUE, RUNS = "plan_state.json", "approval.json", "runs.json"
@@ -354,6 +354,72 @@ class TestADecisionOutlivesTheCallThatTookIt(LivePage):
         self.assertEqual([e["id"] for e in self.ui.store.peek()], [newer])
 
 
+class TestADecisionThatCannotBeTaken(LivePage):
+    """Readable, but not replaceable: the decision cannot leave the queue (D37)."""
+
+    def setUp(self):
+        super().setUp()
+        self.ask()
+
+    @staticmethod
+    def held():
+        real = os.replace
+
+        def replace(src, dst):
+            if Path(dst).name == QUEUE:
+                raise PermissionError(5, "access denied")
+            return real(src, dst)
+
+        return mock.patch("planning.approval.os.replace", side_effect=replace)
+
+    def look(self):
+        return self.h.dispatch("get_current_plan", {"plan_id": "current"})
+
+    def applied(self):
+        lines = (self.state_dir / "audit.jsonl").read_text(encoding="utf-8").splitlines()
+        return sum(json.loads(line)["event"] == "late_decision_applied" for line in lines)
+
+    def test_it_is_applied_once_when_it_can_be(self):
+        self.click()
+        with self.held():
+            for _ in range(3):
+                res = self.look()
+                self.assertFalse(res["ok"])
+                self.assertEqual(res["error_code"], "INTERNAL_ERROR")
+        self.assertEqual((self.applied(), self.status()), (0, "AWAITING_APPROVAL"))
+        self.assertTrue(self.look()["ok"])
+        self.look()
+        self.assertEqual((self.applied(), self.status()), (1, "APPROVED"))
+
+    def test_a_revision_does_not_undo_the_redraft_that_answered_it(self):
+        self.click("REVISE", "근거를 보강해 주세요")
+        with self.held():
+            self.look()
+        self.look()
+        self.assertEqual(self.status(), "DRAFTING")
+        self.think(need_more_thinking=False, task_list=self.TASKS)
+        self.look()
+        self.assertEqual((self.applied(), self.status()), (1, "AWAITING_APPROVAL"))
+
+    def test_the_model_cannot_approve_over_a_rejection_stuck_on_the_queue(self):
+        self.click("REJECTED")
+        with self.held():
+            res = self.h.dispatch("request_user_approval", {"decision": "APPROVED"})
+        self.assertFalse(res["ok"])
+        self.assertEqual(self.status(), "AWAITING_APPROVAL")
+        self.look()
+        (plan,) = self.store.load().plans.values()
+        self.assertEqual(plan.plan_status, "CANCELLED")
+
+    def test_a_waiting_call_asks_again_until_it_can(self):
+        (entry,) = self.ui.store.peek()
+        self.click()
+        with self.held():
+            self.assertIsNone(self.ui.store.claim(entry["id"]))
+        self.assertEqual(self.ui.store.claim(entry["id"]).decision, "APPROVED")
+        self.assertIsNone(self.ui.store.claim(entry["id"]))
+
+
 class TestThePageWithAnUnreadableFile(ReadErrorCase):
     """An empty answer clears the cards and deletes what the human was typing."""
 
@@ -379,7 +445,7 @@ class TestThePageWithAnUnreadableFile(ReadErrorCase):
 class TestRealWindowsLock(HandlerTestCase):
     """The same, with the operating system doing the refusing."""
 
-    SHARE_NOTHING, SHARE_DELETE = 0, 4
+    SHARE_NOTHING, SHARE_READ, SHARE_DELETE = 0, 1, 4
 
     def hold(self, share, path=None):
         import ctypes
@@ -440,6 +506,20 @@ class TestRealWindowsLock(HandlerTestCase):
                     release()
         self.assertIsNotNone(queue.claim(rid))
         self.assertIsNotNone(board.pending("p1"))
+
+    def test_a_decision_held_in_the_queue_is_taken_once(self):
+        queue = ApprovalStore(self.state_dir)
+        rid = queue.publish("p1", "g", "d", [], "f1")
+        self.assertTrue(queue.record_decision(rid, "APPROVED", ""))
+        release = self.hold(self.SHARE_READ, queue.path)
+        try:
+            self.assertIsNone(queue.claim(rid))
+            with self.assertRaises(StoreWriteError):
+                queue.claim_for_plan("p1", "f1")
+        finally:
+            release()
+        self.assertIsNotNone(queue.claim_for_plan("p1", "f1"))
+        self.assertIsNone(queue.claim_for_plan("p1", "f1"))
 
     def test_a_file_released_in_time_is_read(self):
         self.approve_flow(["a"])
