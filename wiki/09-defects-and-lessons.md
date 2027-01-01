@@ -745,8 +745,9 @@ late decision is applied before expiry is checked, which renewed the approval.
 call fails with `StoreWriteError` instead of continuing as if there were no decision: a decided
 request no longer counts as pending, so the model's own APPROVED would pass over the human's
 REJECTED.
-**Not changed:** an approval clicked but never collected has no expiry of its own. Whenever the next
+**Kept on purpose (decided 2027-01-02):** an approval clicked but never collected has no expiry of its own. Whenever the next
 call comes - 30 days later in the test - it is applied as if fresh, lock or no lock.
+Expiring it after `approval_ttl` would make a human who approved and stepped away approve twice.
 **Lesson:** consuming is a write. Act on what was taken only once the taking is on disk.
 
 [typescript-sdk#849]: https://github.com/modelcontextprotocol/typescript-sdk/pull/849
