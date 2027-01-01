@@ -97,7 +97,7 @@ from .state_machine import (
     execution_guard,
     repair_note,
 )
-from .store import State, Store, goal_key, title_key
+from .store import State, Store, StoreReadError, goal_key, title_key
 from .workflow import errors_text as workflow_errors_text
 from .workflow import linear as linear_workflow
 from .workflow import lint as lint_workflow
@@ -321,7 +321,13 @@ class PlanningHandlers:
                 self._apply_run_cancels()
                 response = self._route(tool_name, clean, notes)
                 if response is not None:
-                    response = self._after_call(tool_name, clean, response, notes)
+                    try:
+                        response = self._after_call(tool_name, clean, response, notes)
+                    except StoreReadError:
+                        # The call itself is done and saved. Reporting it as failed
+                        # because the loop breaker could not look would make the model
+                        # do it again; the breaker counts from the next call instead.
+                        log.warning("Loop check skipped: plan state could not be read")
                     self._sync_runs()
                     return response
         except Exception as exc:  # noqa: BLE001 - nothing may escape to the model

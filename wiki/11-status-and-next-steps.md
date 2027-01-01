@@ -288,9 +288,8 @@ that asserts the guarantee, watch it fail.
 - **Plan memory.** Offer a plan the human approved and certified as the starting point for a
   similar goal, and show "what you picked / wrote last time" from `choices_applied` and
   `criteria_applied`. Needs field evidence that requests repeat. `docs/plan-3.0-...` §6.
-- **`Store.load` and transient read errors** - see
-  [09](09-defects-and-lessons.md#where-the-next-bug-probably-is). Small, and worth doing before
-  the next deployment on Windows.
+- **The approval queue and the run board read an error as "empty"** - the plan store no longer
+  does (D35); see [09](09-defects-and-lessons.md#where-the-next-bug-probably-is). Small.
 - **Retention/pruning polish** for the multi-plan era (ensure pruning never touches an active
   plan under `max_active_plans` pressure; there is a base test to extend). Since 3.0.0 the
   limit itself is handled - the least recently used unfinished plan is evicted - and the

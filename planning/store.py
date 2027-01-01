@@ -3,7 +3,8 @@
 Failure philosophy: never crash. A server that fails to start gives AnythingLLM no
 tools at all, and the model silently reverts to answering from memory - the exact
 failure this project exists to prevent. A corrupt state file is therefore quarantined
-and replaced with an empty one, not raised.
+and replaced with an empty one, not raised. A file that could not be READ is not a
+corrupt one: it is left alone, and that one call fails.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ import logging
 import os
 import re
 import threading
+import time
 from pathlib import Path
 from typing import Any
 
@@ -85,6 +87,17 @@ TXN_LOCK_TIMEOUT = 20.0
 
 class StoreWriteError(OSError):
     """Raised when a mutation could not be persisted, so callers never report success."""
+
+
+class StoreReadError(OSError):
+    """Raised when the state file exists but could not be read, so no caller mistakes
+    "I could not look" for "there are no plans" and saves over them."""
+
+
+# How long a read waits out another program (antivirus, backup) holding the file.
+# Short, because the caller holds the transaction every other session is queuing for.
+READ_RETRY_SEC = 1.0
+READ_RETRY_INTERVAL_SEC = 0.05
 
 
 # How many evicted plans are remembered by id. Enough that a conversation coming back
@@ -368,11 +381,12 @@ class Store:
     # ---- load / save ---------------------------------------------------
     def load(self) -> State:
         path = self.state_path
-        if not path.exists():
+        data = self._read_bytes(path)
+        if data is None:
             return State()
         try:
-            raw = json.loads(path.read_text(encoding="utf-8"))
-        except (json.JSONDecodeError, UnicodeDecodeError, OSError) as exc:
+            raw = json.loads(data.decode("utf-8"))
+        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
             self._quarantine(path, exc)
             return State()
         if not isinstance(raw, dict):
@@ -386,6 +400,25 @@ class Store:
             # other unusable file and carry on.
             self._quarantine(path, exc)
             return State()
+
+    def _read_bytes(self, path: Path) -> bytes | None:
+        """The file's content, or None if there is no file. Raises StoreReadError.
+
+        Not being able to read says nothing about the content. Treating it as corruption
+        quarantined good files, and when even the rename was refused, the next save
+        replaced every plan with the empty state returned here (D35).
+        """
+        deadline = time.monotonic() + READ_RETRY_SEC
+        while True:
+            try:
+                return path.read_bytes()
+            except FileNotFoundError:
+                return None
+            except OSError as exc:
+                if time.monotonic() >= deadline:
+                    log.error("State file %s cannot be read (%s); left untouched", path, exc)
+                    raise StoreReadError(f"could not read plan state: {exc}") from exc
+            time.sleep(READ_RETRY_INTERVAL_SEC)
 
     def _quarantine(self, path: Path, exc: Exception) -> None:
         stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")

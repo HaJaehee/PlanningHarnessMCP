@@ -162,6 +162,10 @@ store propagates the same way: a request that could not be persisted returns no 
 `open_request` yields `None` and the handler emits the loud "NOT hard-paused" warning instead
 of pretending the gate is armed.
 
+**A file that cannot be read is not treated as corrupt (D35).** Antivirus or backup software can
+hold the file for a moment. `load()` retries for 1 s, then raises `StoreReadError` and leaves the
+file as it is, so the call fails instead of continuing on an empty state.
+
 On startup: if `plan_state.json` is missing → start empty. If it is present but unparseable —
 **or valid JSON of the wrong shape**, which previously raised on every single call and left the
 server permanently stuck on `INTERNAL_ERROR` — rename it to `plan_state.corrupt.<timestamp>.json`,

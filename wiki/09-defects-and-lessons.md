@@ -694,6 +694,22 @@ guard's output against the guard's own idea of canonical cannot keep that promis
 real parser can. Rerun the check whenever `escape_label` or the emitted syntax changes, and
 whenever mermaid's version moves.
 
+<a id="d35"></a>
+## D35 — a state file held by another program cost every plan in it (found after 3.3.1)
+
+**Symptom:** approved plans gone, with no error in any response. Seen once as a one-off test
+failure during 3.0; reproduced on 2027-01-02 with real Windows file locks.
+**Root cause:** `Store.load` handled "could not read" like "could not parse". If the holder
+allowed renames, a good file was quarantined. If it allowed nothing, the rename failed too,
+`load` still returned an empty state, and the next save replaced the good file with it -
+leaving no copy at all.
+**Fix:** an `OSError` is retried for 1 s (`READ_RETRY_SEC`), then raised as `StoreReadError`
+with the file untouched; dispatch turns it into `INTERNAL_ERROR` + resync hint. Only content
+that does not parse is quarantined. The loop breaker's read after a call is exempt: that work
+is already saved, and calling it failed would make the model repeat it.
+**Lesson:** "I could not look" is not "there is nothing there". A fallback value that is also
+a valid state will sooner or later be saved as one.
+
 [typescript-sdk#849]: https://github.com/modelcontextprotocol/typescript-sdk/pull/849
 
 ## Where the next bug probably is
@@ -718,15 +734,18 @@ areas still are:
   from the completion report is in flight; a note on a plan whose remaining tasks offer a
   choice (a rewritten task drops its options); two server processes syncing the board at
   once (each derives it from the same state file, but only the single-process path is
-  tested); `_sync_runs` reads the plan state once more per call, so it shares the
-  transient-read weakness below.
+  tested).
 - **What a click does on the approval page** (`form.js`, `board.js`, `app.js`). The cards
   are tested by drawing them; what a click, a keystroke or a redraw does is pinned by its
   code and checked by hand in a browser, never run by a test. [D32](#d32) lived there. A
   test DOM, or a browser driven from the suite, would close it.
-- **`Store.load` treats a read error like a corrupt file.** A transient `OSError` (a sharing
-  violation on Windows) quarantines a state file that may be perfectly good. Seen once as a
-  one-off test failure during 3.0 and not reproduced; not fixed here.
+- **The approval queue and the run board still read an error as "empty"** (`ApprovalStore.read`,
+  `RunBoard.read`) - the shape of [D35](#d35) in two smaller files. The plans are safe, but a
+  write that follows such a read would drop the other open requests, and a decision not yet
+  collected. Found by reading, not reproduced.
+- **A decision collected just before an unreadable state file** is lost: `_settle` reads the
+  plan after `claim` has taken the decision off the queue. The gate holds (the plan stays
+  unapproved and is asked again), but the human has to answer twice.
 - `models.py` serialization round-trips at the boundaries (unusual `from_dict` inputs, huge task
   counts, retention pruning interacting with multi-plan).
 - `config.py` env-var parsing (already partly covered, but not every coercion path).
