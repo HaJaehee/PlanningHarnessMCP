@@ -639,6 +639,23 @@ dismissed. See [06](06-human-in-the-loop.md#taking-a-decided-card-off-the-page-3
 Nothing the model reads changed - tool text, hints and `agents.md` are as in 3.3.0.
 1049 unit tests + 8 smoke.
 
+### 3.3.2 — files another program is holding
+
+Antivirus or backup software can hold a state file for a moment, and the server took "could not
+read" for "empty". Found by reading, reproduced with real Windows locks, and fixed:
+
+- **Plans no longer disappear** when `plan_state.json` is held
+  ([D35](09-defects-and-lessons.md#d35)).
+- **The model cannot approve its own plan** while `approval.json` is held. Open requests,
+  uncollected decisions, a stop the human asked for, and the page's cards and typed drafts
+  survive ([D36](09-defects-and-lessons.md#d36)).
+- **One click is applied once**, even when it cannot be taken off the queue
+  ([D37](09-defects-and-lessons.md#d37)).
+
+Reads are retried for 1 s; after that the call fails with `INTERNAL_ERROR` and the resync hint,
+and the file is left as it is. Tool text, hints and `agents.md` are as in 3.3.1.
+1078 unit tests + 8 smoke.
+
 ---
 
 ## Git commit ↔ version map

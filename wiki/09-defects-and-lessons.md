@@ -695,7 +695,7 @@ real parser can. Rerun the check whenever `escape_label` or the emitted syntax c
 whenever mermaid's version moves.
 
 <a id="d35"></a>
-## D35 — a state file held by another program cost every plan in it (found after 3.3.1)
+## D35 — a state file held by another program cost every plan in it (fixed in 3.3.2)
 
 **Symptom:** approved plans gone, with no error in any response. Seen once as a one-off test
 failure during 3.0; reproduced on 2027-01-02 with real Windows file locks.
@@ -711,7 +711,7 @@ is already saved, and calling it failed would make the model repeat it.
 a valid state will sooner or later be saved as one.
 
 <a id="d36"></a>
-## D36 — an unreadable approval queue read as "nobody is being asked" (found after 3.3.1)
+## D36 — an unreadable approval queue read as "nobody is being asked" (fixed in 3.3.2)
 
 **Symptom:** none reported; reproduced while closing D35, by refusing reads of one file at a time.
 - **The model could approve its own plan.** The guard of [D20](#d20) asks the queue whether a
@@ -733,7 +733,7 @@ page gets a 503 and keeps its screen. A decision whose plan was not saved goes b
 needed. And fix the class, not the file: D35's shape was in three files.
 
 <a id="d37"></a>
-## D37 — one click was applied again and again (found after 3.3.1)
+## D37 — one click was applied again and again (fixed in 3.3.2)
 
 **Symptom:** none reported; reproduced with a real lock that allows reading `approval.json` but not
 replacing it. An approval that had expired ran without being asked again; a request for changes

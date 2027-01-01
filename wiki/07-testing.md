@@ -184,6 +184,9 @@ for the same reason; `smoke_gate_and_run` is the default flow end to end.
   order, and the `WORKFLOW` revision both ways.
 - `tests/test_workflow_page.py` - the page: nothing of it without the flag, the route and
   the hash check, the card under node, `decide` the same as app.js's but for one field.
+- `tests/test_state_read_errors.py` (3.3.2) - a shared file another program is holding must not
+  change what was decided (D35-D37): reads and replaces refused one file at a time, and the same
+  with real Windows locks (skipped elsewhere).
 - `tests/test_math_page.py` (3.3.1) - math in plan text: katex.js in the page only when
   the server has the pinned file, the route and the hash check, and `math()` under node with
   and without KaTeX - each delimiter, `$` that stays text, JSON escapes put back, a formula

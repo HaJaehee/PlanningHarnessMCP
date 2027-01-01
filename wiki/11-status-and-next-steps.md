@@ -1,6 +1,13 @@
 # 11 · Status and Next Steps
 
-## Current state (as of version 3.3.1, 2026-12-11)
+## Current state (as of version 3.3.2, 2027-01-02)
+
+- **3.3.2, 2027-01-02 - files another program is holding.** A state file held by antivirus or
+  backup software no longer costs plans or decisions, opens the approval gate, or applies one
+  click twice (D35-D37). Pushed to `develop`; package built (source only). 1078 unit tests + 8
+  smoke. **No prompt repaste:** `agents.md` is unchanged. Field question: how often
+  `internal_error` in the audit log names `StoreReadError` or `StoreWriteError`, and whether
+  `decision_put_back` ever appears.
 
 - **3.3.1, 2026-12-11 - math in plan text; taking a decided card off the page.** The
   approval and run cards draw the LaTeX a model writes in a goal or a task with bundled
