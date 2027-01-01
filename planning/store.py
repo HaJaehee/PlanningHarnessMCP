@@ -90,14 +90,34 @@ class StoreWriteError(OSError):
 
 
 class StoreReadError(OSError):
-    """Raised when the state file exists but could not be read, so no caller mistakes
-    "I could not look" for "there are no plans" and saves over them."""
+    """Raised when a shared file exists but could not be read, so no caller mistakes
+    "I could not look" for "there is nothing there" and saves over it."""
 
 
 # How long a read waits out another program (antivirus, backup) holding the file.
 # Short, because the caller holds the transaction every other session is queuing for.
 READ_RETRY_SEC = 1.0
 READ_RETRY_INTERVAL_SEC = 0.05
+
+
+def read_shared(path: Path) -> bytes | None:
+    """A shared file's content, or None if there is no file. Raises StoreReadError.
+
+    Not being able to read says nothing about the content. Treating it as corruption
+    quarantined good files, and when even the rename was refused, the next save
+    replaced every plan with an empty state (D35).
+    """
+    deadline = time.monotonic() + READ_RETRY_SEC
+    while True:
+        try:
+            return path.read_bytes()
+        except FileNotFoundError:
+            return None
+        except OSError as exc:
+            if time.monotonic() >= deadline:
+                log.error("%s cannot be read (%s); left untouched", path, exc)
+                raise StoreReadError(f"could not read {path.name}: {exc}") from exc
+        time.sleep(READ_RETRY_INTERVAL_SEC)
 
 
 # How many evicted plans are remembered by id. Enough that a conversation coming back
@@ -331,6 +351,11 @@ class Store:
     def _depth(self) -> int:
         return getattr(self._local, "depth", 0)
 
+    @property
+    def saves(self) -> int:
+        """How many times THIS thread has saved: did a call change the plan or not?"""
+        return getattr(self._local, "saves", 0)
+
     def _enter(self) -> None:
         if self._depth == 0:
             self.lock.acquire()
@@ -381,7 +406,7 @@ class Store:
     # ---- load / save ---------------------------------------------------
     def load(self) -> State:
         path = self.state_path
-        data = self._read_bytes(path)
+        data = read_shared(path)
         if data is None:
             return State()
         try:
@@ -400,25 +425,6 @@ class Store:
             # other unusable file and carry on.
             self._quarantine(path, exc)
             return State()
-
-    def _read_bytes(self, path: Path) -> bytes | None:
-        """The file's content, or None if there is no file. Raises StoreReadError.
-
-        Not being able to read says nothing about the content. Treating it as corruption
-        quarantined good files, and when even the rename was refused, the next save
-        replaced every plan with the empty state returned here (D35).
-        """
-        deadline = time.monotonic() + READ_RETRY_SEC
-        while True:
-            try:
-                return path.read_bytes()
-            except FileNotFoundError:
-                return None
-            except OSError as exc:
-                if time.monotonic() >= deadline:
-                    log.error("State file %s cannot be read (%s); left untouched", path, exc)
-                    raise StoreReadError(f"could not read plan state: {exc}") from exc
-            time.sleep(READ_RETRY_INTERVAL_SEC)
 
     def _quarantine(self, path: Path, exc: Exception) -> None:
         stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -440,6 +446,7 @@ class Store:
                 fh.flush()
                 os.fsync(fh.fileno())
             os.replace(tmp, self.state_path)  # atomic on NTFS
+            self._local.saves = self.saves + 1
         except OSError as exc:
             # Swallowing this used to return ok:true for a mutation that never reached
             # disk - the model would go on executing a plan the server has no record of.

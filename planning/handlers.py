@@ -7,6 +7,7 @@ No handler raises; `dispatch` converts any escaping exception into a resync inst
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import logging
@@ -97,7 +98,7 @@ from .state_machine import (
     execution_guard,
     repair_note,
 )
-from .store import State, Store, StoreReadError, goal_key, title_key
+from .store import State, Store, StoreReadError, StoreWriteError, goal_key, title_key
 from .workflow import errors_text as workflow_errors_text
 from .workflow import linear as linear_workflow
 from .workflow import lint as lint_workflow
@@ -156,6 +157,10 @@ class _CallCtx:
     # A trip decided inside a handler (a respawn, a thinking budget spent with no draft)
     # that _after_call carries out once the handler has returned: (plan_id, reason, n).
     trip: tuple | None = None
+    # The human's decision this call took off the queue, and how many saves the store had
+    # made by then. Until the next one, the decision exists nowhere else (D36).
+    taken: Verdict | None = None
+    saves_when_taken: int = 0
 
 
 # Words a model uses when it goes back over what it already decided. Counted into the
@@ -314,7 +319,7 @@ class PlanningHandlers:
             # state directory. The blocking approval wait explicitly gives this up
             # (see _wait_on) so one pending approval cannot freeze every other
             # session for the length of the wait.
-            with self.store.transaction():
+            with self.store.transaction(), self._keeping_the_decision():
                 # A human may have clicked approve after the previous call timed out.
                 # Collect that first so every handler below sees the true state.
                 self._apply_late_decision()
@@ -346,6 +351,28 @@ class PlanningHandlers:
             f"Unknown tool '{tool_name}'.",
             notes=notes,
         )
+
+    def _took(self, verdict: Verdict) -> None:
+        ctx = self._ctx()
+        ctx.taken, ctx.saves_when_taken = verdict, self.store.saves
+
+    @contextlib.contextmanager
+    def _keeping_the_decision(self):
+        """If the plan could not be read or saved after a decision was taken off the
+        queue, put the decision back for the next call. Only for those two errors: a
+        decision that makes a handler crash must not come back to crash every call."""
+        try:
+            yield
+        except (StoreReadError, StoreWriteError):
+            ctx = self._ctx()
+            if ctx.taken is not None and self.store.saves == ctx.saves_when_taken:
+                kept = self.approval_ui.put_back(ctx.taken)
+                self.store.audit(
+                    "decision_put_back" if kept else "decision_lost",
+                    plan_id=(ctx.taken.entry or {}).get("plan_id"),
+                    decision=ctx.taken.decision,
+                )
+            raise
 
     def _route(self, tool_name: str, clean: dict[str, Any], notes: list[str]) -> Any:
         if tool_name == "plan_and_think":
@@ -409,7 +436,9 @@ class PlanningHandlers:
             return self.approval_ui.pending_request(
                 plan.plan_id, self._request_fingerprint(plan)
             )
-        except Exception:  # noqa: BLE001 - an unreadable queue must not fail a call
+        except StoreReadError:
+            raise  # "nobody is looking" would let this call change what they are reading
+        except Exception:  # noqa: BLE001 - any other surprise must not fail a call
             log.exception("Could not read the approval queue")
             return None
 
@@ -932,11 +961,18 @@ class PlanningHandlers:
             log.debug("Could not refresh the run board", exc_info=True)
 
     def _run_control(self, plan: Plan) -> dict[str, Any] | None:
-        """What the human has asked of this running plan on the page, if anything."""
+        """What the human has asked of this running plan on the page, if anything.
+
+        Raises StoreReadError when the board cannot be read: there may be a stop on it,
+        so no task may start. A report of work already done is still recorded - those
+        callers catch it, and the stop stays on the board for the next start.
+        """
         if self.approval_ui is None or not self.config.run_control:
             return None
         try:
             return self.approval_ui.run_control_pending(plan.plan_id)
+        except StoreReadError:
+            raise
         except Exception:  # noqa: BLE001 - an unreadable board must not fail a call
             log.debug("Could not read the run board", exc_info=True)
             return None
@@ -964,6 +1000,8 @@ class PlanningHandlers:
             return
         try:
             asked = self.approval_ui.run_cancels()
+        except StoreReadError:
+            raise  # before anything has changed; a cancelled plan must not run on
         except Exception:  # noqa: BLE001 - an unreadable board must not fail a call
             log.debug("Could not read the run board", exc_info=True)
             return
@@ -1174,7 +1212,11 @@ class PlanningHandlers:
             return self.approval_ui.has_pending(
                 plan.plan_id, self._request_fingerprint(plan)
             )
-        except Exception:  # noqa: BLE001 - an unreadable queue must not block a decision
+        except StoreReadError:
+            # Allowing it here let the model approve its own plan while another program
+            # held the file (D36). Refused for this call; the human's page still works.
+            raise
+        except Exception:  # noqa: BLE001 - any other surprise must not block a decision
             log.exception("Could not read the approval queue; allowing the decision")
             return False
 
@@ -1458,6 +1500,7 @@ class PlanningHandlers:
         else:
             return
         verdict: Verdict = taken
+        self._took(verdict)
         if plan.halt:
             # The fingerprint matched the halt card, so this answers the halt.
             action = self._mutate_halt(
@@ -3462,6 +3505,7 @@ class PlanningHandlers:
                     # of a spent budget.
                     decided = self.approval_ui.claim(request_id)
                     if decided is not None:
+                        self._took(decided)
                         break
                     if cancel_event is not None and cancel_event.is_set():
                         cancelled = True
@@ -4115,8 +4159,11 @@ class PlanningHandlers:
         self._milestone(plan)
         # What the human asked of this run on the page (3.1.0). Read after the DONE is
         # on the task: the work is kept either way, and it is the NEXT task that does
-        # not start.
-        control = self._run_control(plan)
+        # not start - nor does it when the board cannot be read.
+        try:
+            control, may_advance = self._run_control(plan), True
+        except StoreReadError:
+            control, may_advance = None, False
 
         if plan.all_done():
             if self.config.completion_approval:
@@ -4137,7 +4184,9 @@ class PlanningHandlers:
                 plan.run_note = self._control_words(control) or None
         else:
             plan.set_status(PlanStatus.IN_EXECUTION)
-            advanced = None if control is not None else self._auto_advance(plan)
+            advanced = (
+                self._auto_advance(plan) if control is None and may_advance else None
+            )
         self.store.save(state)
         self.store.audit(
             "task_done",
@@ -4286,7 +4335,10 @@ class PlanningHandlers:
         # stops the plan and sends it back for their approval, so a stop has nothing
         # left to do; anything they wrote goes to the model with this response, where
         # it can shape the repair.
-        control = self._run_control(plan)
+        try:
+            control = self._run_control(plan)
+        except StoreReadError:
+            control = None
         self.store.save(state)
         self.store.audit(
             "task_failed", plan_id=plan.plan_id, task_id=task.task_id, result_log=task.result_log

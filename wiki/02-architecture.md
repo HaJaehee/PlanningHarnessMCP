@@ -95,7 +95,9 @@ model behave like a state machine. Enum values in [data/enums.json](data/enums.j
   stderr. A server that fails to launch gives AnythingLLM no tools and the model reverts to
   answering from memory — the exact failure we exist to prevent.
 - **Unreadable is not corrupt.** A state file another program is holding is retried for 1 s, then
-  the call fails with `StoreReadError` → `INTERNAL_ERROR`; the file is never touched (D35).
+  the call fails with `StoreReadError` → `INTERNAL_ERROR`; the file is never touched (D35). The
+  approval queue and the run board follow the same rule, and a guard that cannot read fails
+  closed (D36).
 - **Never report a lost write as success.** `store.save()` raises `StoreWriteError` →
   `INTERNAL_ERROR` + resync hint. The approval store propagates the same way.
 - **stdout belongs to the protocol.** Under stdio, `sys.stdout` is redirected to stderr at

@@ -25,6 +25,7 @@ owner exits another process takes the same port over and the open tab keeps work
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import html
 import json
@@ -46,6 +47,7 @@ from .choices import validate_page_choices
 from .config import SERVER_AUTHOR, SERVER_AUTHOR_EMAIL, SERVER_VERSION
 from .evidence import validate_page_criteria
 from .filelock import exclusive
+from .store import StoreReadError, read_shared
 
 log = logging.getLogger("planning-mcp.approval")
 
@@ -120,6 +122,9 @@ class Verdict:
     # 3.3.0 - {node id: comment} on the workflow diagram; "*" = about the whole diagram.
     # Validated against the nodes the request showed.
     workflow_comments: dict[str, str] = field(default_factory=dict)
+    # The queue entry this was read from, so it can go back if the decision could not be
+    # applied after all (see ApprovalStore.put_back).
+    entry: dict[str, Any] | None = field(default=None, repr=False, compare=False)
 
 
 def validate_workflow_comments(
@@ -165,6 +170,38 @@ def validate_workflow_comments(
 # ---------------------------------------------------------------------------
 
 
+def _read_json(path: Path) -> Any:
+    """The parsed file, or {} when it is missing or corrupt. Raises StoreReadError when
+    another program is holding it: that is not an empty file (D36)."""
+    data = read_shared(path)
+    try:
+        return json.loads((data or b"{}").decode("utf-8")) or {}
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return {}
+
+
+def _unless_unreadable(answer: Any):
+    """Return `answer` ("nothing was done") when the file could not be read.
+
+    Only for operations that change the file, where doing nothing is safe and the caller
+    can try again. A question - is a human looking at this, did they ask for a stop -
+    has no safe default, so those let StoreReadError through.
+    """
+
+    def wrap(method):
+        @functools.wraps(method)
+        def guarded(*args: Any, **kwargs: Any) -> Any:
+            try:
+                return method(*args, **kwargs)
+            except StoreReadError as exc:
+                log.warning("%s skipped: %s", method.__qualname__, exc)
+                return answer
+
+        return guarded
+
+    return wrap
+
+
 class ApprovalStore:
     """The approval request and its decision, shared by every server process."""
 
@@ -207,11 +244,8 @@ class ApprovalStore:
 
     # ---- io -----------------------------------------------------------
     def read(self) -> dict[str, Any]:
-        """Current record, or {}. Lock-free: writes are atomic."""
-        try:
-            return json.loads(self.path.read_text(encoding="utf-8")) or {}
-        except (OSError, json.JSONDecodeError, UnicodeDecodeError):
-            return {}
+        """Current record, or {}. Lock-free: writes are atomic. Raises StoreReadError."""
+        return _read_json(self.path)
 
     def _write(self, record: dict[str, Any]) -> bool:
         """Returns whether the record actually reached disk.
@@ -239,6 +273,7 @@ class ApprovalStore:
     def _requests(self, record: dict[str, Any]) -> list[dict[str, Any]]:
         return list(record.get("requests") or [])
 
+    @_unless_unreadable(None)
     def publish(
         self,
         plan_id: str,
@@ -340,6 +375,7 @@ class ApprovalStore:
                 cleaned[task_id] = text
         return cleaned
 
+    @_unless_unreadable(False)
     def record_decision(
         self,
         request_id: str,
@@ -437,6 +473,7 @@ class ApprovalStore:
                     return self._write({"requests": queue})
             return False
 
+    @_unless_unreadable(False)
     def dismiss(self, request_id: str) -> bool:
         """Take a decided card off the page. Only the card: the decision stays
         queued for the agent to collect, so a plan approved or rejected on the page is
@@ -498,6 +535,7 @@ class ApprovalStore:
                 return candidate
         return None
 
+    @_unless_unreadable(0.0)
     def request_age(self, request_id: str) -> float:
         """Seconds since this request first went on screen.
 
@@ -514,6 +552,7 @@ class ApprovalStore:
         except (TypeError, ValueError):
             return 0.0
 
+    @_unless_unreadable(None)
     def set_agent_note(self, request_id: str, note: str) -> None:
         """Attach what the agent is still thinking while the human decides.
 
@@ -530,6 +569,7 @@ class ApprovalStore:
                     self._write({"requests": queue})
                     return
 
+    @_unless_unreadable(None)
     def touch_agent(self, request_id: str) -> None:
         """Mark the agent as still waiting on this request.
 
@@ -570,6 +610,7 @@ class ApprovalStore:
                 str(k): str(v) for k, v in (entry.get("workflow_comments") or {}).items()
                 if str(v or "").strip()
             } if isinstance(entry.get("workflow_comments"), dict) else {},
+            entry=entry,
         )
 
     def _take(self, match) -> Verdict | None:
@@ -584,6 +625,7 @@ class ApprovalStore:
                 return verdict if isinstance(verdict, Verdict) else None
             return None
 
+    @_unless_unreadable(None)
     def claim(self, request_id: str) -> Verdict | None:
         """Consume the decision for a specific request. Used by the blocking waiter."""
 
@@ -593,6 +635,20 @@ class ApprovalStore:
             return self._verdict(entry)
 
         return self._take(match)
+
+    @_unless_unreadable(False)
+    def put_back(self, verdict: Verdict) -> bool:
+        """Return a taken decision to the queue, because the plan could not be read or
+        saved after it was taken. The next call of any kind collects it; the human does
+        not click twice. Never over a newer request for the same plan."""
+        entry = verdict.entry
+        if entry is None:
+            return False
+        with exclusive(self.lock_path):
+            queue = self._requests(self.read())
+            if any(r.get("plan_id") == entry.get("plan_id") for r in queue):
+                return False
+            return self._write({"requests": queue + [entry]})
 
     def claim_for_plan(self, plan_id: str, fingerprint: str) -> Verdict | None:
         """Consume a decision made after the tool call already returned.
@@ -611,6 +667,7 @@ class ApprovalStore:
 
         return self._take(match)
 
+    @_unless_unreadable(None)
     def drop_for_plan(self, plan_id: str) -> None:
         """Withdraw a plan's request once the plan is settled.
 
@@ -679,11 +736,8 @@ class RunBoard:
         return self.state_dir / RUNS_LOCK_FILENAME
 
     def read(self) -> dict[str, dict[str, Any]]:
-        """{plan_id: entry}. Lock-free: writes are atomic."""
-        try:
-            raw = json.loads(self.path.read_text(encoding="utf-8")) or {}
-        except (OSError, json.JSONDecodeError, UnicodeDecodeError):
-            return {}
+        """{plan_id: entry}. Lock-free: writes are atomic. Raises StoreReadError."""
+        raw = _read_json(self.path)
         runs = raw.get("runs") if isinstance(raw, dict) else None
         if not isinstance(runs, dict):
             return {}
@@ -706,6 +760,7 @@ class RunBoard:
                 pass
             return False
 
+    @_unless_unreadable(False)
     def sync(self, wanted: dict[str, dict[str, Any]]) -> bool:
         """Make the board show exactly `wanted`. Returns whether that is on disk.
 
@@ -732,6 +787,7 @@ class RunBoard:
                 return True
             return self._write(merged)
 
+    @_unless_unreadable(False)
     def request(self, plan_id: str, action: str, comment: Any = "") -> bool:
         """Called by the page. False = nothing was recorded, and the page says so."""
         if action not in CONTROLS + (CONTROL_CLEAR, CONTROL_CANCEL):
@@ -777,6 +833,7 @@ class RunBoard:
         return [pid for pid, entry in sorted(self.read().items())
                 if self._action(entry) == CONTROL_CANCEL]
 
+    @_unless_unreadable(None)
     def take(
         self, plan_id: str, actions: tuple[str, ...] = CONTROLS
     ) -> dict[str, Any] | None:
@@ -1166,6 +1223,9 @@ class ApprovalServer:
     def take_decision(self, plan_id: str, fingerprint: str) -> Verdict | None:
         return self.store.claim_for_plan(plan_id, fingerprint)
 
+    def put_back(self, verdict: Verdict) -> bool:
+        return self.store.put_back(verdict)
+
     def drop_for_plan(self, plan_id: str) -> None:
         self.store.drop_for_plan(plan_id)
 
@@ -1297,6 +1357,14 @@ class ApprovalServer:
                 elif path == "/api/pending":
                     server.note_poll()
                     now = time.time()
+                    try:
+                        queued, running = server.store.peek(), server.runs.peek()
+                    except StoreReadError:
+                        # Not an empty list: the page would take every card down and
+                        # delete what the human was typing. Any answer that is not JSON
+                        # makes it keep the screen and ask again at its next poll.
+                        self.send_error(503)
+                        return
                     self._json({"requests": [
                         {
                             "id": e["id"],
@@ -1332,7 +1400,7 @@ class ApprovalServer:
                             **({"workflow": e["workflow"]}
                                if isinstance(e.get("workflow"), dict) else {}),
                         }
-                        for e in server.store.peek()
+                        for e in queued
                         # Taken off the page by the human; still waiting to be collected.
                         if not e.get("dismissed")
                     ], "runs": [
@@ -1353,7 +1421,7 @@ class ApprovalServer:
                                 if isinstance(r.get("control"), dict) else None
                             ),
                         }
-                        for r in server.runs.peek()
+                        for r in running
                     ]})
                 else:
                     self.send_error(404)

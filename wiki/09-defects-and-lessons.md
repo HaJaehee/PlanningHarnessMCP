@@ -710,6 +710,28 @@ is already saved, and calling it failed would make the model repeat it.
 **Lesson:** "I could not look" is not "there is nothing there". A fallback value that is also
 a valid state will sooner or later be saved as one.
 
+<a id="d36"></a>
+## D36 — an unreadable approval queue read as "nobody is being asked" (found after 3.3.1)
+
+**Symptom:** none reported; reproduced while closing D35, by refusing reads of one file at a time.
+- **The model could approve its own plan.** The guard of [D20](#d20) asks the queue whether a
+  human is looking; an unreadable queue answered no, and the model's `APPROVED` was accepted.
+- Any write after such a read dropped every other open request and uncollected decision, and a
+  refresh of the run board dropped a stop the human had asked for.
+- The page was told "nothing is pending", took its cards down and deleted half-typed comments.
+- A decision taken off the queue just before the plan could not be read or saved was lost, and
+  the human was asked again.
+
+**Root cause:** D35's, in `approval.json` and `runs.json`; and a decision was consumed before the
+change it causes was on disk.
+**Fix:** both files go through `read_shared` and raise `StoreReadError`. Operations that change a
+file then do nothing and say so (`_unless_unreadable`); questions let the error through, so the
+call fails closed. A task's DONE is still recorded, but the next task is not started for it. The
+page gets a 503 and keeps its screen. A decision whose plan was not saved goes back on the queue
+(`put_back`; `decision_put_back` in the audit log) and the next call collects it.
+**Lesson:** a guard that falls back to "allow" when it cannot look is off exactly when it is
+needed. And fix the class, not the file: D35's shape was in three files.
+
 [typescript-sdk#849]: https://github.com/modelcontextprotocol/typescript-sdk/pull/849
 
 ## Where the next bug probably is
@@ -739,13 +761,9 @@ areas still are:
   are tested by drawing them; what a click, a keystroke or a redraw does is pinned by its
   code and checked by hand in a browser, never run by a test. [D32](#d32) lived there. A
   test DOM, or a browser driven from the suite, would close it.
-- **The approval queue and the run board still read an error as "empty"** (`ApprovalStore.read`,
-  `RunBoard.read`) - the shape of [D35](#d35) in two smaller files. The plans are safe, but a
-  write that follows such a read would drop the other open requests, and a decision not yet
-  collected. Found by reading, not reproduced.
-- **A decision collected just before an unreadable state file** is lost: `_settle` reads the
-  plan after `claim` has taken the decision off the queue. The gate holds (the plan stays
-  unapproved and is asked again), but the human has to answer twice.
+- **`ApprovalStore._take` ignores a failed write.** The decision is applied but stays on the
+  queue, so the next call may find and apply it again. `RunBoard.take` refuses in that case.
+  Found by reading, not reproduced.
 - `models.py` serialization round-trips at the boundaries (unusual `from_dict` inputs, huge task
   counts, retention pruning interacting with multi-plan).
 - `config.py` env-var parsing (already partly covered, but not every coercion path).

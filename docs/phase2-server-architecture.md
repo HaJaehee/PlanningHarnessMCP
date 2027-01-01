@@ -164,7 +164,9 @@ of pretending the gate is armed.
 
 **A file that cannot be read is not treated as corrupt (D35).** Antivirus or backup software can
 hold the file for a moment. `load()` retries for 1 s, then raises `StoreReadError` and leaves the
-file as it is, so the call fails instead of continuing on an empty state.
+file as it is, so the call fails instead of continuing on an empty state. `approval.json` and
+`runs.json` follow the same rule (D36): while the queue cannot be read no approval is accepted,
+and the page answers 503 so an open tab keeps its cards.
 
 On startup: if `plan_state.json` is missing → start empty. If it is present but unparseable —
 **or valid JSON of the wrong shape**, which previously raised on every single call and left the
